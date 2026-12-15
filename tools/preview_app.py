@@ -22,7 +22,7 @@ SETTINGS = {
     "lat": 45.4215, "lon": -75.6972, "radiusKm": 10, "minAltFt": 0, "maxAltFt": 45000,
     "minSpeedKt": 0, "maxSpeedKt": 1000, "kindMask": 63, "recentMin": 60, "hideNoRoute": False,
     "follow": "", "maxPlanes": 3, "secondsPerPlane": 6, "showFlightNumber": False, "showLogos": True,
-    "animate": True, "idleClock": True, "layout": 0, "theme": 0, "metrics": "alt,spd,vr,dist",
+    "animate": True, "idleClock": True, "theme": 0, "metrics": "alt,spd,vr,dist",
     "logoUrl": "", "altUnit": 0, "speedUnit": 0,
     "vrUnit": 0, "distUnit": 0, "brightDayPct": 50, "brightNightPct": 10,
     "nightStartHour": 22, "nightEndHour": 7, "nightMode": 0,

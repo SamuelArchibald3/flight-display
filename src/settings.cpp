@@ -20,7 +20,6 @@ void settingsSanitize(Settings& s) {
   s.recentMin = constrain(s.recentMin, (uint16_t)15, (uint16_t)720);
   s.maxPlanes = constrain(s.maxPlanes, (uint8_t)1, (uint8_t)5);
   s.secondsPerPlane = constrain(s.secondsPerPlane, (uint8_t)3, (uint8_t)60);
-  s.layout = min(s.layout, (uint8_t)2);
   s.theme = min(s.theme, (uint8_t)2);
   s.altUnit = min(s.altUnit, (uint8_t)1);
   s.speedUnit = min(s.speedUnit, (uint8_t)2);
@@ -73,7 +72,6 @@ void settingsLoad() {
   s.showLogos = prefs.getBool("logos", d.showLogos);
   s.animate = prefs.getBool("anim", d.animate);
   s.idleClock = prefs.getBool("idleclk", d.idleClock);
-  s.layout = prefs.getUChar("layout", d.layout);
   s.theme = prefs.getUChar("theme", d.theme);
   s.metrics = prefs.getString("metrics", d.metrics);
   s.logoUrl = prefs.getString("logourl", d.logoUrl);
@@ -122,7 +120,6 @@ void settingsSave() {
   prefs.putBool("logos", s.showLogos);
   prefs.putBool("anim", s.animate);
   prefs.putBool("idleclk", s.idleClock);
-  prefs.putUChar("layout", s.layout);
   prefs.putUChar("theme", s.theme);
   prefs.putString("metrics", s.metrics);
   prefs.putString("logourl", s.logoUrl);

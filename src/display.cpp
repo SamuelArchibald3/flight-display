@@ -5,7 +5,6 @@
 
 #include "config.h"
 #include "logos.h"
-#include "metric_line.h"
 #include "settings.h"
 #include "types.h"
 
@@ -92,11 +91,6 @@ static String fitText(const String& s, int maxPx, uint8_t size) {
   if ((int)s.length() <= maxChars) return s;
   return s.substring(0, max(0, maxChars));
 }
-static String fitTiny(const String& s, int maxPx) {
-  int maxChars = (maxPx + 1) / 4;
-  return (int)s.length() <= maxChars ? s : s.substring(0, max(0, maxChars));
-}
-
 static void text(int x, int y, const String& s, uint16_t color, uint8_t size = 1) {
   d->setFont(nullptr);
   d->setTextSize(size);
@@ -123,10 +117,6 @@ static void tiny(int x, int y, const String& s, uint16_t color) {
   d->setCursor(x, y + 5 + gY);
   d->print(s);
   d->setFont(nullptr);
-}
-static void tinyCenterIn(int x0, int w, int y, const String& s, uint16_t color) {
-  String f = fitTiny(s, w);
-  tiny(x0 + (w - tinyW(f)) / 2, y, f, color);
 }
 
 static void hline(int x, int y, int w, uint16_t c) { d->drawFastHLine(x, y + gY, w, c); }
@@ -233,13 +223,13 @@ void displaySetBrightnessPct(uint8_t pct) {
 // ---------------------------------------------------------------------------
 // Flight frame (128 x 64)
 //
-//   +--------+  Air Canada                         y=1
-//   |  logo  |  YOW ------------> YYZ  (big)       y=14
-//   +--------+
-//     AC455     A320neo              C-FGKZ        y=34
-//   --- . . . ----------------------------------   y=43  (page dots)
-//      ALT       SPD       VR       DST            y=47
-//     23000     410kt     +1280   6km NW          y=56
+//   +--------+  AC455                              y=0
+//   |  logo  |  YOW ------------> YYZ  (big)       y=9
+//   +--------+  A320neo              C-FGKZ        y=25
+//   --- . . . ----------------------------------   y=34  (page dots)
+//   ALT 23000ft                      SPD 410kt     y=39
+//   VR +1280fpm                    DST 25km NW     y=51
+//   ============================================   y=62  (followed flight's progress)
 // ---------------------------------------------------------------------------
 
 static const int COL_X = 38;              // right column x
@@ -254,20 +244,9 @@ static String flightNo(const Aircraft& a, const Route& r) {
 }
 
 struct Metric {
-  String value;     // detailed layout, followed by its unit in the tiny font
-  String unit;      // speeds and distances only; the others don't fit
-  String dir;       // "NW", after a distance
-  MetricText text;  // name, plus the value with its unit for the FlightWall layout
+  String tag, value, unit;  // "SPD", "410", "kt"
+  String dir;               // "NW", after a distance
 };
-
-// 850, 4.1k, 23k
-static std::string thousands(long v) {
-  char b[12];
-  if (v < 1000) snprintf(b, sizeof(b), "%ld", v);
-  else if (v < 9950) snprintf(b, sizeof(b), "%.1fk", v / 1000.0f);
-  else snprintf(b, sizeof(b), "%ldk", (v + 500) / 1000);
-  return b;
-}
 
 static String fmtMinutes(int m) {
   if (m < 60) return String(m) + "m";
@@ -279,21 +258,17 @@ static String fmtMinutes(int m) {
 static bool metricFor(const String& key, const Aircraft& a, Metric& m) {
   const Settings& s = settings;
   if (key == "alt") {
-    long v = s.altUnit ? lroundf(a.altFt * 0.3048f) : a.altFt;
-    m.value = fmtInt(v);
-    m.text = {"Alt", thousands(v), s.altUnit ? "m" : "ft", ""};
+    m = {"ALT", fmtInt(s.altUnit ? lroundf(a.altFt * 0.3048f) : a.altFt), s.altUnit ? "m" : "ft", ""};
   } else if (key == "spd") {
     static const float k[] = {1.0f, 1.852f, 1.15078f};
-    m.value = fmtInt(lroundf(a.speedKt * k[s.speedUnit]));
     static const char* unit[] = {"kt", "kmh", "mph"};
-    m.unit = unit[s.speedUnit];
-    m.text = {"Spd", m.value.c_str(), m.unit.c_str(), ""};
+    m = {"SPD", fmtInt(lroundf(a.speedKt * k[s.speedUnit])), unit[s.speedUnit], ""};
   } else if (key == "trk") {
     char b[6];
     snprintf(b, sizeof(b), "%03d", a.trackDeg);
-    m.value = a.trackDeg < 0 ? String("--") : String(b);
-    m.text = {"Trk", m.value.c_str(), a.trackDeg < 0 ? "" : "deg", ""};
+    m = {"TRK", a.trackDeg < 0 ? "--" : b, a.trackDeg < 0 ? "" : "deg", ""};
   } else if (key == "vr") {
+    m = {"VR", "", s.vrUnit ? "m/s" : "fpm", ""};
     if (s.vrUnit) {
       float ms = a.vrFpm * 0.00508f;
       char b[8];
@@ -303,24 +278,15 @@ static bool metricFor(const String& key, const Aircraft& a, Metric& m) {
       long v = lroundf(a.vrFpm / 10.0f) * 10;
       m.value = labs(v) < 64 ? String("0") : String(v > 0 ? "+" : "") + String(v);
     }
-    m.text = {"Vr", m.value.c_str(), s.vrUnit ? "m/s" : "fpm", ""};
   } else if (key == "dist") {
     float v = s.distUnit ? a.distKm * 0.621371f : a.distKm;
-    String num = v < 10 ? String(v, 1) : String((int)lroundf(v));
-    m.value = v < 1 ? num : String((int)lroundf(v));  // no room for "6.2"
-    m.unit = s.distUnit ? "mi" : "km";
-    m.dir = compassPoint(a.bearingDeg);
-    m.text = {"Dst", num.c_str(), m.unit.c_str(), std::string(" ") + m.dir.c_str()};
+    m = {"DST", v < 10 ? String(v, 1) : fmtInt(lroundf(v)), s.distUnit ? "mi" : "km", compassPoint(a.bearingDeg)};
   } else if (key == "togo") {
-    m.value = fmtInt(s.distUnit ? lroundf(a.toGoKm * 0.621371f) : a.toGoKm);
-    m.unit = s.distUnit ? "mi" : "km";
-    m.text = {"Left", m.value.c_str(), m.unit.c_str(), ""};
+    m = {"LEFT", fmtInt(s.distUnit ? lroundf(a.toGoKm * 0.621371f) : a.toGoKm), s.distUnit ? "mi" : "km", ""};
   } else if (key == "eta") {
-    m.value = fmtMinutes(a.etaMin);
-    m.text = {"ETA", m.value.c_str(), "", ""};
+    m = {"ETA", fmtMinutes(a.etaMin), "", ""};
   } else if (key == "seen") {
-    m.value = fmtMinutes(a.lostMin);
-    m.text = {"Seen", m.value.c_str(), "", " ago"};
+    m = {"SEEN", fmtMinutes(a.lostMin), "", ""};
   } else {
     return false;
   }
@@ -411,41 +377,46 @@ static int pickMetrics(const Aircraft& a, Metric ms[4]) {
   return n;
 }
 
-// Logo with the flight number under it; airline, big route and aircraft type
-// beside it. 41 px tall, y is the top.
-static void drawHeader(const Aircraft& a, const Route& r, int y) {
-  // Known route: airline name (or flight number) on top, the other one under
-  // the logo. Unknown route (private planes etc.): what kind of aircraft on
-  // top, callsign big, registration under the logo if it's different.
-  String id = flightId(a), under;
-  if (!r.known) under = a.reg != id ? a.reg : String("");
-  else if (settings.showFlightNumber) under = r.airlineIata.length() ? r.airlineIata : r.airlineIcao;
-  else under = flightNo(a, r);
+// Right-aligned on the same line as left, smaller if it has to be. False if
+// there's no room at all.
+static bool beside(const String& left, int y, const String& s, uint16_t c) {
+  const int room = COL_W - textW(left, 1) - 4;
+  if (textW(s, 1) <= room) textRight(COL_END, y, s, c);
+  else if (tinyW(s) <= room) tiny(COL_END - tinyW(s), y + 2, s, c);
+  else return false;
+  return true;
+}
 
-  drawLogo(r, a, 2, y);
-  if (textW(under, 1) <= COL_X - 2) textCenterIn(0, COL_X - 2, y + 34, under, P.top, 1);
-  else tinyCenterIn(0, COL_X - 2, y + 35, under, P.top);
-
-  text(COL_X, y + 1, fitText(topLine(a, r), COL_W, 1), P.top);
+// Logo, with the flight, its route and the aircraft beside it.
+static void drawHeader(const Aircraft& a, const Route& r) {
+  drawLogo(r, a, 2, 0);
+  String id = flightId(a), top = fitText(topLine(a, r), COL_W, 1);
+  text(COL_X, 0, top, P.top);
   const String &o = r.originCode, &dst = r.destCode;
   if (r.known && textW(o, 2) + textW(dst, 2) + 16 <= COL_W) {
-    text(COL_X, y + 14, o, P.route, 2);
-    textRight(COL_END, y + 14, dst, P.route, 2);
-    arrow(COL_X + textW(o, 2) + 4, COL_END - textW(dst, 2) - 4, y + 20, 4);
+    text(COL_X, 9, o, P.route, 2);
+    textRight(COL_END, 9, dst, P.route, 2);
+    arrow(COL_X + textW(o, 2) + 4, COL_END - textW(dst, 2) - 4, 15, 4);
   } else {
     // ICAO codes (CYOW) don't fit at double size.
     String line = r.known ? o + " > " + dst : id;
     uint8_t size = textW(line, 2) <= COL_W ? 2 : 1;
-    text(COL_X, y + (size == 2 ? 14 : 17), fitText(line, COL_W, size), P.route, size);
+    text(COL_X, size == 2 ? 9 : 13, fitText(line, COL_W, size), P.route, size);
   }
-  text(COL_X, y + 34, fitText(typeLine(a), COL_W, 1), P.type);
+
+  // With the airline's name on top, the flight number goes wherever there's
+  // room. Otherwise the registration goes next to the aircraft type.
+  String type = fitText(typeLine(a), COL_W, 1), extra = r.known || a.reg != id ? a.reg : String("");
+  text(COL_X, 25, type, P.type);
+  String num = flightNo(a, r);
+  if (r.known && top != num && !beside(top, 0, num, P.top)) extra = num;
+  beside(type, 25, extra, P.label);
 }
 
 // "Flying over" / "Boulder, Colorado", in place of a followed flight's numbers.
-static bool showDoing(const Aircraft& a, int index) { return a.doing.length() && (index == 1 || a.landed); }
-static void drawDoing(const Aircraft& a, int y1, int y2) {
-  text(2, y1, a.doing, P.value);
-  text(2, y2, fitText(a.where, COL_END - 2, 1), P.value);
+static void drawDoing(const Aircraft& a) {
+  text(2, 39, a.doing, P.value);
+  text(2, 51, fitText(a.where, COL_END - 2, 1), P.value);
 }
 
 // How far along a followed flight is: green for the part flown, white for the
@@ -457,97 +428,54 @@ static void drawProgress(const Aircraft& a) {
   hline(done, 62, SCREEN_W - done, rgb565(255, 255, 255));
 }
 
-static void drawDetailed(const Aircraft& a, const Route& r, int index, int total, int more) {
-  drawHeader(a, r, 0);
-  if (r.known && a.reg.length() && textW(typeLine(a), 1) + 6 + textW(a.reg, 1) <= COL_W)
-    textRight(COL_END, 34, a.reg, P.label);
+static int metricW(const Metric& m) {
+  return textW(m.tag, 1) + 3 + textW(m.value + m.unit, 1) + (m.dir.length() ? 3 + textW(m.dir, 1) : 0);
+}
+static void drawMetric(const Metric& m, int x, int y) {
+  text(x, y, m.tag, P.label);
+  x += textW(m.tag, 1) + 3;
+  text(x, y, m.value + m.unit, P.value);
+  text(x + textW(m.value + m.unit, 1) + 3, y, m.dir, P.value);
+}
+
+static void drawFlightBody(const Aircraft& a, const Route& r, int index, int total, int more) {
+  drawHeader(a, r);
+  drawProgress(a);
 
   // ---- Divider with page dots ---------------------------------------------
-  hline(0, 43, SCREEN_W, P.divider);
+  hline(0, 34, SCREEN_W, P.divider);
   if (total > 1) {
     const int dw = 4, gap = 2;
     int w = total * dw + (total - 1) * gap;
     int x = (COL_X - 3 - w) / 2;
     for (int i = 0; i < total; i++) {
-      d->fillRect(x + i * (dw + gap), 42 + gY, dw, 3, i == index ? P.top : P.dotOff);
+      d->fillRect(x + i * (dw + gap), 33 + gY, dw, 3, i == index ? P.top : P.dotOff);
     }
     if (more > 0) {
       String m = "+" + String(more);
-      d->fillRect(x + w + 2, 42 + gY, tinyW(m) + 2, 3, C_BLACK);
-      tiny(x + w + 3, 41, m, P.label);
+      d->fillRect(x + w + 2, 33 + gY, tinyW(m) + 2, 3, C_BLACK);
+      tiny(x + w + 3, 32, m, P.label);
     }
   }
 
-  // ---- Metrics --------------------------------------------------------------
-  const bool bar = a.progress >= 0;  // make room for it
-  const int labelY = bar ? 46 : 47, valueY = bar ? 54 : 56;
-  if (showDoing(a, index)) return drawDoing(a, labelY, valueY);
-  Metric ms[4];
-  int n = pickMetrics(a, ms);
-  // Each as wide as it needs, with equal gaps between them.
-  int valueW[4], colW[4], spare = SCREEN_W;
-  for (int i = 0; i < n; i++) {
-    valueW[i] = textW(ms[i].value, 1);
-    if (ms[i].unit.length()) valueW[i] += 1 + tinyW(ms[i].unit);
-    if (ms[i].dir.length()) valueW[i] += 2 + textW(ms[i].dir, 1);
-    colW[i] = max(valueW[i], textW(ms[i].text.tag.c_str(), 1));
-    spare -= colW[i];
-  }
-  for (int i = 0, used = 0; i < n; i++) {
-    int x0 = used + max(0, spare) * (2 * i + 1) / (2 * n);
-    used += colW[i];
-    String label = ms[i].text.tag.c_str();
-    label.toUpperCase();
-    textCenterIn(x0, colW[i], labelY, label, P.label);
-    int x = x0 + (colW[i] - valueW[i]) / 2;
-    text(x, valueY, ms[i].value, P.value);
-    if (ms[i].unit.length()) tiny(x + textW(ms[i].value, 1) + 1, valueY + 2, ms[i].unit, P.value);
-    if (ms[i].dir.length()) textRight(x + valueW[i], valueY, ms[i].dir, P.value);
-  }
-}
+  if (a.doing.length() && (index == 1 || a.landed)) return drawDoing(a);
 
-// Like the FlightWall Mini: everything in the 5x7 font, no tiny labels.
-//
-//   +--------+  Air Canada                         y=5
-//   |  logo  |  YOW-YYZ                            y=16
-//   +--------+  A320neo                            y=27
-//   Alt:7.9kft                        Spd:298kt    y=41
-//   Vr:-1280fpm                        Dst:25km    y=53
-static void drawFlightWall(const Aircraft& a, const Route& r, int index) {
-  const int x = 39, w = SCREEN_W - x;
-  drawLogo(r, a, 3, 3);
-  text(x, 5, fitText(topLine(a, r), w, 1), P.top);
-  text(x, 16, fitText(r.known ? r.originCode + "-" + r.destCode : flightId(a), w, 1), P.route);
-  text(x, 27, fitText(typeLine(a), w, 1), P.type);
-  if (showDoing(a, index)) return drawDoing(a, 41, 52);
+  // ---- Numbers, two to a line, one at each edge ----------------------------
   Metric ms[4];
   int n = pickMetrics(a, ms);
   for (int i = 0; i < n; i += 2) {
-    MetricText pair[2] = {ms[i].text, i + 1 < n ? ms[i + 1].text : MetricText()};
-    std::string line = metricLine(pair, min(2, n - i), 21);
-    int y = n > 2 ? 41 + i * 6 : 47;
-    size_t comma = line.find(',');
-    if (comma == std::string::npos) {
-      textCenter(y, line.c_str(), P.value);
-    } else {  // one at each edge, so the line fills the screen
-      text(2, y, line.substr(0, comma).c_str(), P.value);
-      textRight(COL_END, y, line.substr(comma + 1).c_str(), P.value);
+    const int y = n > 2 ? 39 + i * 6 : 45;
+    if (i + 1 == n) {
+      drawMetric(ms[i], 2, y);
+      break;
     }
-  }
-}
-
-// The header on its own, centred: no numbers.
-static void drawSimple(const Aircraft& a, const Route& r) {
-  drawHeader(a, r, 11);
-  if (a.landed) textRight(COL_END, 2, "LANDED", P.label);
-}
-
-static void drawFlightBody(const Aircraft& a, const Route& r, int index, int total, int more) {
-  drawProgress(a);
-  switch (settings.layout) {
-    case 1: return drawFlightWall(a, r, index);
-    case 2: return drawSimple(a, r);
-    default: drawDetailed(a, r, index, total, more);
+    const int room = COL_END - 2 - 3;
+    Metric &m1 = ms[i], &m2 = ms[i + 1];
+    // Only a distance under 10 can be too wide next to a climb rate: "6.2km NW".
+    for (Metric* m : {&m1, &m2})
+      if (m->dir.length() && metricW(m1) + metricW(m2) > room) m->value = fmtInt(lroundf(m->value.toFloat()));
+    drawMetric(m1, 2, y);
+    drawMetric(m2, COL_END - metricW(m2), y);
   }
 }
 

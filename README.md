@@ -132,8 +132,7 @@ On a phone, "Add to Home Screen" makes it open like an app.
   slider for how far out to look. Filters for altitude, speed and
   what to show (passenger airlines, cargo, private and business jets, light
   aircraft, helicopters, military), and **hide flights with unknown routes**.
-- **Display:** theme (white like FlightWall, amber, or colour), layout
-  (detailed, FlightWall with every line in the larger font, or simple: no numbers), airline name
+- **Display:** theme (white like FlightWall, amber, or colour), airline name
   or flight number on top, logos on/off, slide animation, clock when quiet,
   which four numbers go along the bottom, how many planes to cycle and for
   how long, and units. Also the airline logo manager (below).
@@ -195,7 +194,7 @@ stays on screen until 30 minutes after it lands, and following turns itself off.
   airline's site for when to leave for the airport.
 - The bottom half switches between its numbers and what it's doing: departing,
   flying over a city or ocean, descending, touching down or landed. The line
-  along the bottom is green for the part flown. (The simple layout shows only the line.)
+  along the bottom is green for the part flown.
 - Over oceans nobody receives the plane. The display shows how long ago it was
   last heard and keeps counting down.
 - Air Canada Express, Rouge and WestJet Encore ticket numbers work. Some other
@@ -270,8 +269,7 @@ Both are free, need no account, and are fine for personal use.
 - `src/follow.cpp`, `src/follow_logic.h`: following one flight until it lands
 - `src/recent.cpp`: remembers planes that flew over and left
 - `src/flight_kind.h`: sorts flights into passenger, cargo, private, light, helicopter and military
-- `src/metric_line.h`: fitting two numbers on one line of the FlightWall layout
-- `test/`: checks for following, kinds of flights and fitting numbers, run by GitHub before each release
+- `test/`: checks for following and kinds of flights, run by GitHub before each release
 - `src/cities.cpp`: the nearest city to a followed flight
 - `src/ota.cpp`: Wi-Fi updates from GitHub releases
 - `.github/workflows/release.yml`: builds and publishes new versions

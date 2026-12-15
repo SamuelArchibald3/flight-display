@@ -40,7 +40,6 @@ struct Settings {
   bool showLogos = true;         // airline logo on the left
   bool animate = true;           // slide between planes
   bool idleClock = true;         // clock when the sky is quiet (else blank)
-  uint8_t layout = 0;            // 0 detailed, 1 FlightWall, 2 simple
   uint8_t theme = 0;             // 0 white (FlightWall look), 1 amber, 2 colour
   // Up to 4 metrics along the bottom, comma separated, in order.
   // Any of: alt, spd, trk, vr, dist
