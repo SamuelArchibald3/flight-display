@@ -39,5 +39,25 @@ int main() {
   assert(!landedUnseen(3000, 37000, 90) && !landedUnseen(-1, 1500, 30));
   assert(!lostForGood(300, 350) && lostForGood(300, 361));  // ocean crossing
   assert(!lostForGood(-1, 120) && lostForGood(-1, 121));
+
+  auto doing = [](int alt, int vr, int toGo, bool lost, bool landed, float cityKm) {
+    Doing d = describeFlight(alt, vr, toGo, lost, landed, "Sudbury", cityKm, "the Atlantic Ocean", "Ottawa", "Calgary");
+    return d.what + " " + d.where;
+  };
+  assert(doing(4000, 2200, 2880, false, false, 10) == "Departing Ottawa");
+  assert(doing(3000, 1500, 40, false, false, 10) == "Flying over Sudbury");  // go-around
+  assert(doing(37000, 0, 2400, false, false, 10) == "Flying over Sudbury");
+  assert(doing(37000, 0, 2400, false, false, 90) == "Flying near Sudbury");
+  assert(doing(37000, 0, 2400, false, false, 900) == "Flying over the Atlantic Ocean");
+  assert(doing(37000, 0, 2400, true, false, 900) == "Last seen over the Atlantic Ocean");
+  assert(doing(30000, -1800, 200, false, false, 10) == "Descending into Calgary");
+  assert(doing(30000, -1800, 900, false, false, 10) == "Flying over Sudbury");  // only a lower cruise
+  assert(doing(8000, 0, 40, false, false, 10) == "Landing soon in Calgary");
+  assert(doing(2500, -700, 9, false, false, 10) == "Touching down in Calgary");
+  assert(doing(0, 0, 0, false, true, 10) == "Landed in Calgary");
+  Doing d = describeFlight(5000, -900, -1, false, false, "Sudbury", 8, "", "", "");  // unknown route
+  assert(d.what == "Landing soon in" && d.where == "Sudbury");
+  assert(remoteArea(52, -35) == "the Atlantic Ocean" && remoteArea(40, 170) == "the Pacific Ocean");
+  assert(remoteArea(57, -70) == "a remote area" && remoteArea(80, -70) == "the Arctic");
   puts("follow_logic: ok");
 }

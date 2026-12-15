@@ -28,6 +28,8 @@ struct Aircraft {
   int etaMin = -1;  // minutes until landing, -1 if unknown
   int lostMin = 0;  // minutes since anyone received it
   bool landed = false;
+  float progress = -1;   // 0 at the origin to 1 at the destination, -1 if unknown
+  String doing, where;   // "Flying over", "Sudbury"
 };
 
 struct Route {
@@ -42,6 +44,8 @@ struct Route {
   String destCity;
   bool hasDestPos = false;
   float destLat = 0, destLon = 0;
+  bool hasOriginPos = false;
+  float originLat = 0, originLon = 0;
 };
 
 // Fetch planes around settings.lat/lon, filtered by radius, altitude, speed,

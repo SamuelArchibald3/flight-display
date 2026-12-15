@@ -1,5 +1,6 @@
 #include "follow.h"
 
+#include "cities.h"
 #include "follow_logic.h"
 
 static const uint32_t FOLLOW_POLL_MS = 30000;
@@ -105,6 +106,24 @@ void followPoll() {
   plane.lostMin = lost ? lostMin : 0;
   plane.etaMin = etaAtSeen < 0 ? -1 : max(0, etaAtSeen - lostMin);
   plane.toGoKm = destKm < 0 ? -1 : max(0, (int)(destKm - plane.speedKt * 1.852f * lostMin / 60));
+
+  plane.progress = -1;
+  if (plane.landed) {
+    plane.progress = 1;
+  } else if (plane.toGoKm >= 0 && route.hasOriginPos) {
+    float total = distanceKm(route.originLat, route.originLon, route.destLat, route.destLon);
+    if (total > 1) plane.progress = constrain(1 - plane.toGoKm / total, 0.0f, 1.0f);
+  }
+
+  float cityKm = 1e6;
+  String city = nearestCity(plane.lat, plane.lon, cityKm);
+  const String& from = route.originCity.length() ? route.originCity : route.originCode;
+  const String& to = route.destCity.length() ? route.destCity : route.destCode;
+  Doing doing = describeFlight(plane.altFt, plane.vrFpm, plane.toGoKm, lost, plane.landed, city.c_str(), cityKm,
+                               remoteArea(plane.lat, plane.lon), from.c_str(), to.c_str());
+  plane.doing = doing.what.c_str();
+  plane.where = doing.where.c_str();
+
   Serial.printf("[follow] %s status %d, %d km to go, %d min\n", plane.callsign.c_str(), status,
                 plane.toGoKm, plane.etaMin);
 }

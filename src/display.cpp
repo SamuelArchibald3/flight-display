@@ -307,8 +307,10 @@ static bool metricFor(const String& key, const Aircraft& a, Metric& m) {
     m.value = num + compassPoint(a.bearingDeg);
     m.text = {"Dst", num.c_str(), s.distUnit ? "mi" : "km", std::string(" ") + compassPoint(a.bearingDeg)};
   } else if (key == "togo") {
-    m.value = fmtInt(s.distUnit ? lroundf(a.toGoKm * 0.621371f) : a.toGoKm);
-    m.text = {"Left", m.value.c_str(), s.distUnit ? "mi" : "km", ""};
+    String num = fmtInt(s.distUnit ? lroundf(a.toGoKm * 0.621371f) : a.toGoKm);
+    const char* unit = s.distUnit ? "mi" : "km";
+    m.value = num + unit;
+    m.text = {"Left", num.c_str(), unit, ""};
   } else if (key == "eta") {
     m.value = fmtMinutes(a.etaMin);
     m.text = {"ETA", m.value.c_str(), "", ""};
@@ -435,6 +437,22 @@ static void drawHeader(const Aircraft& a, const Route& r, int y) {
   text(COL_X, y + 34, fitText(typeLine(a), COL_W, 1), P.type);
 }
 
+// "Flying over" / "Boulder, Colorado", in place of a followed flight's numbers.
+static bool showDoing(const Aircraft& a, int index) { return a.doing.length() && (index == 1 || a.landed); }
+static void drawDoing(const Aircraft& a, int y1, int y2) {
+  text(2, y1, a.doing, P.value);
+  text(2, y2, fitText(a.where, COL_END - 2, 1), P.value);
+}
+
+// How far along a followed flight is: green for the part flown, white for the
+// rest. One row up from the edge, clear of the frame.
+static void drawProgress(const Aircraft& a) {
+  if (a.progress < 0) return;
+  const int done = lroundf(a.progress * SCREEN_W);
+  hline(0, 62, done, rgb565(0, 255, 0));
+  hline(done, 62, SCREEN_W - done, rgb565(255, 255, 255));
+}
+
 static void drawDetailed(const Aircraft& a, const Route& r, int index, int total, int more) {
   drawHeader(a, r, 0);
   if (r.known && a.reg.length() && textW(typeLine(a), 1) + 6 + textW(a.reg, 1) <= COL_W)
@@ -456,23 +474,23 @@ static void drawDetailed(const Aircraft& a, const Route& r, int index, int total
     }
   }
 
-  if (a.landed) {
-    textCenter(50, "LANDED", P.top);
-    return;
-  }
-
   // ---- Metrics --------------------------------------------------------------
+  const bool bar = a.progress >= 0;  // make room for it
+  const int labelY = bar ? 46 : 47, valueY = bar ? 54 : 56;
+  if (showDoing(a, index)) return drawDoing(a, labelY, valueY);
   Metric ms[4];
   int n = pickMetrics(a, ms);
   if (n > 0) {
-    int colW = SCREEN_W / n;
-    for (int i = 0; i < n; i++) {
-      int x0 = i * colW;
+    // A followed flight's third number is the longest: "2941km".
+    static const int followW[4] = {31, 22, 43, 32};
+    const bool uneven = n == 4 && a.doing.length() && ms[2].text.tag == "Left";
+    for (int i = 0, x0 = 0, colW; i < n; i++, x0 += colW) {
+      colW = uneven ? followW[i] : SCREEN_W / n;
       String label = ms[i].text.tag.c_str();
       label.toUpperCase();
-      textCenterIn(x0, colW, 47, label, P.label);
+      textCenterIn(x0, colW, labelY, label, P.label);
       String v = fitText(ms[i].value, colW - 1, 1);
-      textCenterIn(x0, colW, 56, v, P.value);
+      textCenterIn(x0, colW, valueY, v, P.value);
     }
   }
 }
@@ -484,16 +502,13 @@ static void drawDetailed(const Aircraft& a, const Route& r, int index, int total
 //   +--------+  A320neo                            y=27
 //   Alt:7.9kft                        Spd:298kt    y=41
 //   Vr:-1280fpm                        Dst:25km    y=53
-static void drawFlightWall(const Aircraft& a, const Route& r) {
+static void drawFlightWall(const Aircraft& a, const Route& r, int index) {
   const int x = 39, w = SCREEN_W - x;
   drawLogo(r, a, 3, 3);
   text(x, 5, fitText(topLine(a, r), w, 1), P.top);
   text(x, 16, fitText(r.known ? r.originCode + "-" + r.destCode : flightId(a), w, 1), P.route);
   text(x, 27, fitText(typeLine(a), w, 1), P.type);
-  if (a.landed) {
-    textCenter(47, "LANDED", P.top);
-    return;
-  }
+  if (showDoing(a, index)) return drawDoing(a, 41, 52);
   Metric ms[4];
   int n = pickMetrics(a, ms);
   for (int i = 0; i < n; i += 2) {
@@ -517,8 +532,9 @@ static void drawSimple(const Aircraft& a, const Route& r) {
 }
 
 static void drawFlightBody(const Aircraft& a, const Route& r, int index, int total, int more) {
+  drawProgress(a);
   switch (settings.layout) {
-    case 1: return drawFlightWall(a, r);
+    case 1: return drawFlightWall(a, r, index);
     case 2: return drawSimple(a, r);
     default: drawDetailed(a, r, index, total, more);
   }

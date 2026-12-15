@@ -349,6 +349,9 @@ Route lookupRoute(const String& callsign) {
       r.hasDestPos = fr["destination"]["latitude"].is<float>() && fr["destination"]["longitude"].is<float>();
       r.destLat = fr["destination"]["latitude"] | 0.0f;
       r.destLon = fr["destination"]["longitude"] | 0.0f;
+      r.hasOriginPos = fr["origin"]["latitude"].is<float>() && fr["origin"]["longitude"].is<float>();
+      r.originLat = fr["origin"]["latitude"] | 0.0f;
+      r.originLon = fr["origin"]["longitude"] | 0.0f;
       if (r.originCode.isEmpty() || r.destCode.isEmpty()) r.known = false;
     }
     cachePut(callsign, r);

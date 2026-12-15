@@ -193,6 +193,9 @@ stays on screen until 30 minutes after it lands, and following turns itself off.
   earlier flight with the same number has landed.
 - The landing time is a rough estimate from distance and speed. Use the
   airline's site for when to leave for the airport.
+- The bottom half switches between its numbers and what it's doing: departing,
+  flying over a city or ocean, descending, touching down or landed. The line
+  along the bottom is green for the part flown. (The simple layout shows only the line.)
 - Over oceans nobody receives the plane. The display shows how long ago it was
   last heard and keeps counting down.
 - Air Canada Express, Rouge and WestJet Encore ticket numbers work. Some other
@@ -229,6 +232,8 @@ open http://localhost:8000. It serves the app with made-up planes.
   personal, non-commercial use, polled every 12 s. If it doesn't answer, the display asks
   [adsb.lol](https://adsb.lol/), which allows 500 requests a day (under two hours of polling).
   (airplanes.live now requires you to email them before using its API, so it isn't used.)
+- **City names:** [GeoNames](https://www.geonames.org/) (CC BY 4.0), about 32,000
+  places built into the firmware from `assets/cities.bin` (`tools/make_cities.py`).
 - **Routes and airlines:** [adsbdb.com](https://www.adsbdb.com/), by callsign, cached on the device.
   Routes for the closest planes are looked up a few at a time, before they reach the screen.
 - **Logos:** see [Airline logos](#airline-logos).
@@ -267,6 +272,7 @@ Both are free, need no account, and are fine for personal use.
 - `src/flight_kind.h`: sorts flights into passenger, cargo, private, light, helicopter and military
 - `src/metric_line.h`: fitting two numbers on one line of the FlightWall layout
 - `test/`: checks for following, kinds of flights and fitting numbers, run by GitHub before each release
+- `src/cities.cpp`: the nearest city to a followed flight
 - `src/ota.cpp`: Wi-Fi updates from GitHub releases
 - `.github/workflows/release.yml`: builds and publishes new versions
 - `src/settings.cpp`: saving settings to flash

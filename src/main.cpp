@@ -41,6 +41,8 @@ static const int ROUTE_FETCH_PER_POLL = 3; // at most this many network lookups 
 static std::vector<int> showIdx;  // indexes into gPlanes that may be displayed
 static uint32_t lastPoll = 0, lastRotate = 0, lastBrightnessCheck = 0;
 static int rotIdx = 0;
+static int followPage = 0;        // followed flight: 0 its numbers, 1 what it's doing
+static uint32_t lastFollowFlip = 0;
 static int lastMinuteDrawn = -1;
 
 static bool isNight(int hour) {
@@ -139,7 +141,7 @@ static void render(bool force) {
   // The followed flight stays on screen until it lands.
   if (const Aircraft* a = followPlane()) {
     if (!force && gShowingHex == a->hex) return;  // redrawn after every poll
-    drawFlight(*a, followRoute(), 0, 1, 0);
+    drawFlight(*a, followRoute(), followPage, 1, 0);
     gShowingHex = a->hex;
     lastMinuteDrawn = -1;
     return;
@@ -253,6 +255,12 @@ void loop() {
     render(true);
   } else if (millis() < gPinUntil && findPlane(gPinHex) >= 0) {
     // pinned: nothing to rotate
+  } else if (followPlane()) {
+    if (now - lastFollowFlip >= settings.secondsPerPlane * 1000UL) {
+      lastFollowFlip = now;
+      followPage = !followPage;
+      render(true);
+    }
   } else if (count > 1 && now - lastRotate >= settings.secondsPerPlane * 1000UL) {
     lastRotate = now;
     rotIdx = (rotIdx + 1) % count;

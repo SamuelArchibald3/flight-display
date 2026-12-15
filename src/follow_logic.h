@@ -88,6 +88,38 @@ inline bool landedUnseen(float destKm, int altFt, int lostMin) {
   return destKm >= 0 && destKm < 60 && altFt < 12000 && lostMin >= 5;
 }
 
+// What a followed flight is doing, as two lines: "Flying over" / "Sudbury".
+struct Doing {
+  std::string what, where;
+};
+
+// Open water and empty land, where no city is close.
+inline std::string remoteArea(float lat, float lon) {
+  if (lat > 66) return "the Arctic";
+  if (lat > 10 && lat < 60 && lon > -52 && lon < -10) return "the Atlantic Ocean";
+  if (lat > 10 && lat < 55 && (lon < -130 || lon > 150)) return "the Pacific Ocean";
+  return "a remote area";
+}
+
+// city/cityKm: the nearest one. from/to: cities of the route, "" if unknown.
+// toGoKm: -1 if unknown.
+inline Doing describeFlight(int altFt, int vrFpm, int toGoKm, bool lost, bool landed, const std::string& city,
+                            float cityKm, const std::string& area, const std::string& from, const std::string& to) {
+  const bool close = cityKm <= 150;
+  const std::string here = close ? city : area, dest = to.empty() ? here : to;
+  if (landed) return {"Landed in", dest};
+  if (lost) return {close ? "Last seen near" : "Last seen over", here};
+  const bool arriving = toGoKm >= 0 && toGoKm < 60 && altFt < 12000;
+  if (vrFpm <= 300) {
+    if (arriving && toGoKm <= 15 && altFt < 4000) return {"Touching down in", dest};
+    if (arriving || (toGoKm < 0 && altFt < 10000 && vrFpm < -300)) return {"Landing soon in", dest};
+    if (toGoKm >= 0 && toGoKm < 250 && vrFpm < -300) return {"Descending into", dest};
+  } else if (altFt < 10000 && !arriving) {
+    return {"Departing", from.empty() ? here : from};
+  }
+  return {close && cityKm > 30 ? "Flying near" : "Flying over", here};
+}
+
 // Out of range for so long that it must be over. Allows for oceans, where
 // nobody receives the plane for hours.
 inline bool lostForGood(int etaMinAtLoss, int lostMin) {
