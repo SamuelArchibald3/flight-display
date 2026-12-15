@@ -158,17 +158,27 @@ int httpGetBytes(const String& url, uint8_t** data, size_t* len, size_t maxLen,
 }
 
 // ---------------------------------------------------------------------------
-// Planes nearby (adsb.lol: free, no key, readsb-style JSON)
+// Planes nearby. adsb.fi and adsb.lol are free, need no key and answer in the
+// same format. adsb.lol allows only 500 requests a day, so it is the backup.
 // ---------------------------------------------------------------------------
 
-static int fetchAircraft(const String& url, JsonDocument& doc) {
+static int fetchAircraft(const String& fiPath, const String& lolPath, JsonDocument& doc) {
   JsonDocument filter;
   JsonObject f = filter["ac"].add<JsonObject>();
   for (const char* key : {"hex", "flight", "r", "t", "alt_baro", "alt_geom", "gs", "track", "true_heading",
                           "baro_rate", "geom_rate", "category", "dbFlags", "lat", "lon"})
     f[key] = true;
-  int code = httpGetJson(url, doc, &filter);
-  if (code != 200) Serial.printf("[planes] fetch failed: %d\n", code);
+
+  // adsb.fi allows one request a second.
+  static uint32_t lastMs = 0;
+  uint32_t since = millis() - lastMs;
+  if (lastMs && since < 1100) delay(1100 - since);
+  int code = httpGetJson("https://opendata.adsb.fi/api/" + fiPath, doc, &filter);
+  lastMs = millis();
+  if (code == 200) return code;
+  Serial.printf("[planes] adsb.fi failed: %d\n", code);
+  code = httpGetJson("https://api.adsb.lol/v2/" + lolPath, doc, &filter);
+  if (code != 200) Serial.printf("[planes] adsb.lol failed: %d\n", code);
   return code;
 }
 
@@ -193,7 +203,8 @@ static bool parseAircraft(JsonObject ac, Aircraft& a) {
   a.type = ac["t"] | "";
   a.category = ac["category"] | "";
   a.cls = classify(a.category, a.type);
-  a.kind = flightKind(a.callsign.c_str(), a.type.c_str(), (ac["dbFlags"] | 0) & 1);  // bit 0: military
+  a.kind = flightKind(a.callsign.c_str(), a.type.c_str(), (ac["dbFlags"] | 0) & 1,  // bit 0: military
+                      a.cls == CLS_HELI, a.cls == CLS_LIGHT);
   if (ac["baro_rate"].is<int>()) a.vrFpm = ac["baro_rate"].as<int>();
   else if (ac["geom_rate"].is<int>()) a.vrFpm = ac["geom_rate"].as<int>();
   if (ac["track"].is<float>()) a.trackDeg = (int)lroundf(ac["track"].as<float>()) % 360;
@@ -210,8 +221,9 @@ bool fetchNearby(std::vector<Aircraft>& out, int* filteredOut) {
   int radiusNm = (int)ceilf(settings.radiusKm / 1.852f) + 1;
   radiusNm = constrain(radiusNm, 1, 250);
   JsonDocument doc;
-  if (fetchAircraft("https://api.adsb.lol/v2/point/" + String(settings.lat, 4) + "/" +
-                        String(settings.lon, 4) + "/" + String(radiusNm), doc) != 200)
+  String lat(settings.lat, 4), lon(settings.lon, 4), nm(radiusNm);
+  if (fetchAircraft("v3/lat/" + lat + "/lon/" + lon + "/dist/" + nm,
+                    "point/" + lat + "/" + lon + "/" + nm, doc) != 200)
     return false;
 
   for (JsonObject ac : doc["ac"].as<JsonArray>()) {
@@ -220,7 +232,7 @@ bool fetchNearby(std::vector<Aircraft>& out, int* filteredOut) {
     // From here on, a skipped plane is in the area but filtered out.
     if (a.altFt < settings.minAltFt || a.altFt > settings.maxAltFt ||
         a.speedKt < settings.minSpeedKt || a.speedKt > settings.maxSpeedKt ||
-        !(settings.catMask & (1 << a.cls)) || !(settings.kindMask & (1 << a.kind))) {
+        !(settings.kindMask & (1 << a.kind))) {
       rejected++;
       continue;
     }
@@ -236,7 +248,7 @@ bool fetchNearby(std::vector<Aircraft>& out, int* filteredOut) {
 bool fetchCallsigns(const String& callsigns, std::vector<Aircraft>& out) {
   out.clear();
   JsonDocument doc;
-  if (fetchAircraft("https://api.adsb.lol/v2/callsign/" + callsigns, doc) != 200) return false;
+  if (fetchAircraft("v2/callsign/" + callsigns, "callsign/" + callsigns, doc) != 200) return false;
   for (JsonObject ac : doc["ac"].as<JsonArray>()) {
     Aircraft a;
     if (parseAircraft(ac, a)) out.push_back(a);

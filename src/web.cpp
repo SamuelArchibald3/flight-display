@@ -3,6 +3,7 @@
 //
 //   GET  /                 the app
 //   GET  /api/state        device info, settings, planes in range
+//   GET  /api/recent       planes that flew over and have left, newest first
 //   POST /api/settings     JSON with any subset of the settings keys
 //   POST /api/pin          {"hex":"c05f2a","secs":60}  show one plane now
 //   GET  /api/frame        what's on the LEDs: 128x64 RGB565, little-endian
@@ -31,6 +32,7 @@
 #include "follow.h"
 #include "logos.h"
 #include "ota.h"
+#include "recent.h"
 #include "settings.h"
 #include "types.h"
 #include "webapp.h"
@@ -69,10 +71,10 @@ static void settingsToJson(JsonObject o) {
   o["maxAltFt"] = s.maxAltFt;
   o["minSpeedKt"] = s.minSpeedKt;
   o["maxSpeedKt"] = s.maxSpeedKt;
-  o["catMask"] = s.catMask;
   o["kindMask"] = s.kindMask;
   o["hideNoRoute"] = s.hideNoRoute;
   o["follow"] = s.follow;
+  o["recentMin"] = s.recentMin;
   o["maxPlanes"] = s.maxPlanes;
   o["secondsPerPlane"] = s.secondsPerPlane;
   o["showFlightNumber"] = s.showFlightNumber;
@@ -117,10 +119,10 @@ static void handleSettings() {
   take(in, "maxAltFt", s.maxAltFt);
   take(in, "minSpeedKt", s.minSpeedKt);
   take(in, "maxSpeedKt", s.maxSpeedKt);
-  take(in, "catMask", s.catMask);
   take(in, "kindMask", s.kindMask);
   take(in, "hideNoRoute", s.hideNoRoute);
   take(in, "follow", s.follow);
+  take(in, "recentMin", s.recentMin);
   take(in, "maxPlanes", s.maxPlanes);
   take(in, "secondsPerPlane", s.secondsPerPlane);
   take(in, "showFlightNumber", s.showFlightNumber);
@@ -251,6 +253,17 @@ static void handleState() {
     fo["toGoKm"] = a->toGoKm;
     fo["etaMin"] = a->etaMin;
     fo["lostMin"] = a->lostMin;
+  }
+  sendJson(doc);
+}
+
+static void handleRecent() {
+  JsonDocument doc;
+  JsonArray arr = doc.to<JsonArray>();
+  for (const RecentPlane* p : recentGone()) {
+    JsonObject o = arr.add<JsonObject>();
+    planeToJson(p->a, p->routeLooked ? &p->route : nullptr, o);
+    o["agoS"] = (millis() - p->lastSeenMs) / 1000;
   }
   sendJson(doc);
 }
@@ -427,6 +440,7 @@ void webBegin() {
   server.on("/", HTTP_GET, handleApp);
   server.on("/api/state", HTTP_GET, handleState);
   server.on("/status", HTTP_GET, handleState);
+  server.on("/api/recent", HTTP_GET, handleRecent);
   server.on("/api/settings", HTTP_POST, handleSettings);
   server.on("/api/pin", HTTP_POST, handlePin);
   server.on("/api/frame", HTTP_GET, handleFrame);

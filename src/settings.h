@@ -1,7 +1,7 @@
 #pragma once
 #include <Arduino.h>
 
-// Aircraft classes used by the "aircraft type" filter (bit positions in catMask).
+// Size of aircraft, from its ADS-B category or type.
 enum AircraftClass : uint8_t {
   CLS_AIRLINER = 0,  // large jets and turboprops (ADS-B category A3-A5)
   CLS_SMALL = 1,     // regional / business jets (A2)
@@ -23,13 +23,15 @@ struct Settings {
   int maxAltFt = 45000;   // ignore planes above this
   int minSpeedKt = 0;
   int maxSpeedKt = 1000;
-  uint8_t catMask = 0x1F;    // which AircraftClass bits to show (all by default)
-  uint8_t kindMask = 0x0F;   // which FlightKind bits to show (all by default)
+  uint8_t kindMask = 0x3F;   // which FlightKind bits to show (all by default)
   bool hideNoRoute = false;  // skip planes whose route can't be found
 
   // ---- Follow one flight --------------------------------------------------
   // Flight number ("AC455") to keep on screen wherever it is. "" = off.
   String follow = "";
+
+  // ---- Recently overhead --------------------------------------------------
+  uint16_t recentMin = 60;  // how far back the app's list goes
 
   // ---- Display layout -----------------------------------------------------
   uint8_t maxPlanes = 3;         // cycle through the closest N planes (1-5)

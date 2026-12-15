@@ -78,6 +78,7 @@ h2:first-child{margin-top:4px}
 .route .arr{flex:1;height:2px;background:linear-gradient(90deg,var(--line),var(--muted));position:relative;max-width:120px}
 .route .arr:after{content:"";position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left:7px solid var(--muted);border-right:0}
 .cities{color:var(--muted);font-size:12.5px;display:flex;justify-content:space-between;max-width:260px}
+summary{cursor:pointer;padding:6px 0}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chip{font:12px var(--mono);background:var(--card2);padding:3px 8px;border-radius:6px;color:#cfd3d9}
 .chip b{color:var(--muted);font-weight:500;margin-right:4px;font-family:system-ui,sans-serif;font-size:11px}
@@ -195,6 +196,12 @@ nav svg{width:23px;height:23px}
   <h2>Overhead</h2>
   <div class="card flush"><div class="map" id="liveMap"></div></div>
   <div class="card flush" id="planes"></div>
+  <h2>Recently overhead</h2>
+  <div class="card">
+    <div class="row"><label for="recentMin">Planes that left in the last<small>Shown as they were when closest to the house</small></label>
+      <select id="recentMin"><option value="30">30 min</option><option value="60">1 hour</option><option value="120">2 hours</option><option value="180">3 hours</option><option value="360">6 hours</option><option value="720">12 hours</option></select></div>
+  </div>
+  <div class="card flush" id="recent"></div>
 </section>
 
 <!-- ================= FILTERS ================= -->
@@ -223,12 +230,14 @@ nav svg{width:23px;height:23px}
       <div class="pair"><input type="number" id="minSpeedKt" min="0" max="1000" step="10"><span>–</span><input type="number" id="maxSpeedKt" min="0" max="1000" step="10"></div></div>
   </div>
 
-  <h2>Aircraft</h2>
+  <h2>What to show</h2>
   <div class="card">
-    <div class="chipsel" id="cats">
-      <button data-bit="0">Airliners</button><button data-bit="1">Regional &amp; business jets</button>
-      <button data-bit="2">Light aircraft</button><button data-bit="3">Helicopters</button><button data-bit="4">Other</button>
+    <div class="chipsel" id="kinds">
+      <button data-bit="0">Passenger airlines</button><button data-bit="1">Cargo</button>
+      <button data-bit="2">Private &amp; business jets</button><button data-bit="4">Light aircraft</button>
+      <button data-bit="5">Helicopters</button><button data-bit="3">Military</button>
     </div>
+    <small class="hint" style="margin-top:10px">Tap a kind to show or hide it. Anything that fits nowhere else counts as private. A flight you follow always shows.</small>
     <div class="row" style="margin-top:8px"><label for="hideNoRoute">Hide flights with unknown routes<small>Private planes and some charters have no route data</small></label>
       <label class="sw"><input type="checkbox" id="hideNoRoute"><span></span></label></div>
   </div>
@@ -267,15 +276,6 @@ nav svg{width:23px;height:23px}
       <input type="range" id="secondsPerPlane" min="3" max="30" step="1"></div>
   </div>
 
-  <h2>Kinds of flights</h2>
-  <div class="card">
-    <div class="chipsel" id="kinds">
-      <button data-bit="0">Passenger airlines</button><button data-bit="1">Cargo</button>
-      <button data-bit="2">Private &amp; business</button><button data-bit="3">Military</button>
-    </div>
-    <small class="hint" style="margin-top:10px">Tap a kind to show or hide it. Private includes flying schools, medical and police. Helicopters and light aircraft have their own switches under Area. A flight you follow always shows.</small>
-  </div>
-
   <h2>Units</h2>
   <div class="card">
     <div class="row"><span class="lbl">Altitude</span><div class="seg" id="altUnit"><button data-v="0">ft</button><button data-v="1">m</button></div></div>
@@ -290,7 +290,8 @@ nav svg{width:23px;height:23px}
       <button class="btn pri" id="prefetch">Download common airlines</button>
       <span class="hint" id="prefetchStatus"></span>
     </div>
-    <div class="logos" id="logoGrid"></div>
+    <details id="logoBox"><summary>Stored logos <span class="hint" id="logoCount" style="display:inline"></span></summary>
+      <div class="logos" id="logoGrid" style="margin-top:12px"></div></details>
     <div class="pair" style="margin-top:14px">
       <input type="text" id="pickCode" placeholder="Code (AC)" maxlength="3" style="width:110px;text-transform:uppercase;font-family:var(--mono)">
       <button class="btn" id="pickGo" style="flex:1;justify-content:center">Find logos for this airline</button>
@@ -343,7 +344,7 @@ nav svg{width:23px;height:23px}
     <button class="btn danger" id="resetwifi">Change Wi-Fi</button>
   </div>
   <p class="hint" id="updMsg" role="status" style="margin:14px 4px" hidden></p>
-  <p class="hint" style="margin:14px 4px">Flight data: adsb.lol · Routes: adsbdb.com · Maps: © OpenStreetMap</p>
+  <p class="hint" style="margin:14px 4px">Flight data: <a href="https://adsb.fi" target="_blank" rel="noopener" style="color:inherit">adsb.fi</a>, adsb.lol · Routes: adsbdb.com · Maps: © OpenStreetMap</p>
 </section>
 </main>
 
@@ -403,6 +404,7 @@ async function flush() {
     const r = await api("/api/settings", body);
     S = Object.assign(S, r.settings, pending);
     toast("Saved");
+    if ("recentMin" in body || "kindMask" in body) loadRecent();
     setTimeout(refresh, 900);
   } catch (e) { toast("Couldn't save: " + e.message, true); }
 }
@@ -500,42 +502,63 @@ function renderPlanes() {
       ${f ? `<div class="hint">${f} more nearby are hidden by your filters.</div>` : ""}</div>`;
     return;
   }
-  box.innerHTML = planes.map(p => {
-    const r = p.route, t = planeTitle(p), on = p.hex === state.showing, pinned = p.hex === state.pinned;
+  box.innerHTML = planes.map(planeCard).join("");
+  paintLogos(box);
+}
+// Planes that have left have agoS: no "Show on display", and their closest distance.
+function planeCard(p) {
+    const gone = p.agoS !== undefined, r = p.route, t = planeTitle(p);
+    const on = !gone && p.hex === state.showing, pinned = !gone && p.hex === state.pinned;
     const code = (r && r.known && (r.iata || r.icao)) || "";
     const routeHtml = r && r.known
       ? `<div class="route"><span>${esc(r.from)}</span><span class="arr"></span><span>${esc(r.to)}</span></div>
          <div class="cities"><span>${esc(r.fromCity)}</span><span>${esc(r.toCity)}</span></div>`
-      : `<div class="hint" style="margin-top:4px">${r ? "Route unknown" : "Looking up route…"}</div>`;
+      : `<div class="hint" style="margin-top:4px">${r ? "Route unknown" : gone ? "Route not looked up" : "Looking up route…"}</div>`;
     return `<div class="plane${on ? " on" : ""}${openHex === p.hex ? " open" : ""}" data-hex="${esc(p.hex)}">
       <div class="logo" data-code="${esc(p.logo || "")}" data-badge="${esc(code)}" style="${code && !p.logo ? "background:" + badgeColour(code) : ""}">
         ${p.logo ? '<canvas width="32" height="32"></canvas>' : code ? esc(code) : '<svg width="22" height="22" viewBox="0 0 24 24" fill="#8b919b"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>'}</div>
       <div style="min-width:0">
         <div class="pl-top"><span class="pl-fn">${esc(t.fn)}</span><span class="pl-air">${esc(t.air)}</span>
-          ${pinned ? '<span class="badge pin">PINNED</span>' : on ? '<span class="badge">ON SCREEN</span>' : ""}</div>
+          ${pinned ? '<span class="badge pin">PINNED</span>' : on ? '<span class="badge">ON SCREEN</span>' : ""}
+          ${gone ? `<span class="hint" style="margin:0">${p.agoS < 60 ? "just left" : mins(p.agoS / 60 | 0) + " ago"}</span>` : ""}</div>
         ${routeHtml}
         <div class="chips">
           <span class="chip">${esc(p.typeName || p.type || p.cls)}</span>
           <span class="chip"><b>alt</b>${fmt.alt(p.alt)}</span>
           <span class="chip"><b>spd</b>${fmt.spd(p.spd)}</span>
           <span class="chip">${fmt.vr(p.vr)}</span>
-          <span class="chip"><b>away</b>${fmt.dist(p.dist, p.dir)}</span>
+          <span class="chip"><b>${gone ? "closest" : "away"}</b>${fmt.dist(p.dist, p.dir)}</span>
         </div>
         <div class="pl-actions">
-          ${pinned ? `<button class="btn" data-act="unpin">Back to cycling</button>`
+          ${gone ? "" : pinned ? `<button class="btn" data-act="unpin">Back to cycling</button>`
                    : `<button class="btn pri" data-act="pin">Show on display</button>`}
           ${code ? `<button class="btn" data-act="logo" data-code="${esc(code)}">Change logo</button>` : ""}
-          <a class="btn" target="_blank" rel="noopener" href="https://globe.adsb.lol/?icao=${encodeURIComponent(p.hex)}">Track ↗</a>
+          <a class="btn" target="_blank" rel="noopener" href="https://globe.adsb.lol/?icao=${encodeURIComponent(p.hex)}">${gone ? "Where is it now?" : "Track"} ↗</a>
         </div>
       </div></div>`;
-  }).join("");
+}
+function paintLogos(box) {
   $$(".logo[data-code]", box).forEach(async el => {
     const code = el.dataset.code; if (!code) return;
     const img = await getLogo(code), cv = $("canvas", el);
     if (img && cv) paintLogo(cv, img);
   });
 }
-$("#planes").addEventListener("click", async e => {
+// ---------------------------------------------------------------- recently overhead
+let recent = [], recentAll = false, recentAt = 0;
+const RECENT_FIRST = 10;
+async function loadRecent() {
+  try { recent = await api("/api/recent"); recentAt = Date.now(); renderRecent(); } catch (e) { console.error(e); }
+}
+function renderRecent() {
+  const box = $("#recent"), list = recentAll ? recent : recent.slice(0, RECENT_FIRST);
+  box.innerHTML = list.map(planeCard).join("") || '<div class="empty"><div>No planes have left yet in that time.</div></div>';
+  if (recent.length > list.length) box.insertAdjacentHTML("beforeend",
+    `<div style="padding:12px 14px"><button class="btn" id="recentMore">Show all ${recent.length}</button></div>`);
+  const more = $("#recentMore"); if (more) more.onclick = () => { recentAll = true; renderRecent(); };
+  paintLogos(box);
+}
+async function onPlaneClick(e) {
   const card = e.target.closest(".plane"); if (!card) return;
   const act = e.target.closest("[data-act]");
   if (act && act.dataset.act === "logo") { e.stopPropagation(); openPicker(act.dataset.code); return; }
@@ -549,7 +572,9 @@ $("#planes").addEventListener("click", async e => {
   if (e.target.closest("a")) return;
   openHex = openHex === card.dataset.hex ? "" : card.dataset.hex;
   $$(".plane").forEach(c => c.classList.toggle("open", c.dataset.hex === openHex));
-});
+}
+$("#planes").addEventListener("click", onPlaneClick);
+$("#recent").addEventListener("click", onPlaneClick);
 
 // ---------------------------------------------------------------- follow a flight
 const mins = m => m < 60 ? m + " min" : `${m / 60 | 0} h ${m % 60} min`;
@@ -676,13 +701,13 @@ function buildStatic() {
       set(id, b.dataset.v === "true" ? true : b.dataset.v === "false" ? false : +b.dataset.v);
     });
 
-  // aircraft classes
-  for (const [id, key] of [["cats", "catMask"], ["kinds", "kindMask"]])
-    $$("#" + id + " button").forEach(b => b.onclick = () => {
-      const bit = 1 << +b.dataset.bit, m = S[key] ^ bit;
-      if (!m) return toast("Keep at least one", true);
-      b.classList.toggle("on", !!(m & bit)); set(key, m);
-    });
+  // kinds of flights
+  $$("#kinds button").forEach(b => b.onclick = () => {
+    const bit = 1 << +b.dataset.bit, m = S.kindMask ^ bit;
+    if (!m) return toast("Keep at least one", true);
+    b.classList.toggle("on", !!(m & bit)); set("kindMask", m);
+  });
+  $("#recentMin").onchange = e => { set("recentMin", +e.target.value); recentAll = false; };
 
   $("#nightStartHour").onchange = e => set("nightStartHour", +e.target.value);
   $("#nightEndHour").onchange = e => set("nightEndHour", +e.target.value);
@@ -718,8 +743,8 @@ function fillControls() {
   for (const id of ["hideNoRoute", "showLogos", "animate", "idleClock", "clock24h"]) $("#" + id).checked = !!S[id];
   for (const id of ["showFlightNumber", "altUnit", "speedUnit", "vrUnit", "distUnit", "nightMode", "theme", "layout"])
     $$("#" + id + " button").forEach(b => b.classList.toggle("on", String(S[id]) === b.dataset.v));
-  for (const [id, key] of [["cats", "catMask"], ["kinds", "kindMask"]])
-    $$("#" + id + " button").forEach(b => b.classList.toggle("on", !!(S[key] & (1 << +b.dataset.bit))));
+  $$("#kinds button").forEach(b => b.classList.toggle("on", !!(S.kindMask & (1 << +b.dataset.bit))));
+  $("#recentMin").value = S.recentMin;
   const m = String(S.metrics || "").split(",").filter(Boolean);
   $$("#metrics select").forEach((sel, i) => sel.value = m[i] || "");
   $("#nightStartHour").value = S.nightStartHour; $("#nightEndHour").value = S.nightEndHour;
@@ -729,10 +754,13 @@ function fillControls() {
 }
 
 // ---------------------------------------------------------------- logo manager
+$("#logoBox").ontoggle = () => loadLogos();
 async function loadLogos() {
   let codes = [];
   try { codes = await api("/api/logos"); } catch (e) {}
+  $("#logoCount").textContent = `(${codes.length})`;
   const g = $("#logoGrid");
+  if (!$("#logoBox").open) { g.innerHTML = ""; return; }  // the pictures load when it's opened
   g.innerHTML = codes.length ? codes.sort().map(c => `<div class="lg" data-code="${esc(c)}"><canvas width="32" height="32"></canvas>${esc(c)}<button title="Delete">×</button></div>`).join("")
                              : '<span class="hint">No logos yet.</span>';
   $$(".lg", g).forEach(async el => {
@@ -971,6 +999,7 @@ async function refresh() {
     $("#led").classList.toggle("dim", state.sleeping);
     $("#ledcap").textContent = state.sleeping ? "screen off (night)" : "live";
     renderFollow(); renderPlanes(); renderLiveMap(); renderPrefetch();
+    if (tab === "live" && Date.now() - recentAt > 15000) loadRecent();
     if (tab === "device") renderInfo();
   } catch (e) { console.error(e); setStatus("bad", "Can't reach display"); }
 }

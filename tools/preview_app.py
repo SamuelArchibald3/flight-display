@@ -20,7 +20,7 @@ APP = os.path.join(ROOT, "web", "app.html")
 
 SETTINGS = {
     "lat": 45.4215, "lon": -75.6972, "radiusKm": 10, "minAltFt": 0, "maxAltFt": 45000,
-    "minSpeedKt": 0, "maxSpeedKt": 1000, "catMask": 31, "kindMask": 15, "hideNoRoute": False,
+    "minSpeedKt": 0, "maxSpeedKt": 1000, "kindMask": 63, "recentMin": 60, "hideNoRoute": False,
     "follow": "", "maxPlanes": 3, "secondsPerPlane": 6, "showFlightNumber": False, "showLogos": True,
     "animate": True, "idleClock": True, "layout": 0, "theme": 0, "metrics": "alt,spd,vr,dist",
     "logoUrl": "", "altUnit": 0, "speedUnit": 0,
@@ -150,6 +150,18 @@ def state():
     }
 
 
+def recent():
+    """The made-up planes again, as if each flew over every 7 minutes."""
+    out = []
+    for i in range(min(40, SETTINGS["recentMin"] // 7)):
+        p = {k: v for k, v in PLANES[i % len(PLANES)].items() if k not in "bd"}
+        r = p["route"]
+        p.update(hex=f"c1{i:04x}", dist=f"{1 + i % 5 * 1.7:.2f}", dir="NE", agoS=40 + i * 420,
+                 logo=r.get("iata", "") if r.get("known") and r.get("iata") in LOGOS else "")
+        out.append(p)
+    return out
+
+
 PIN = {}
 VERSION = {"v": "2.1"}
 
@@ -180,6 +192,8 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, f.read(), "text/html")
         if path in ("/api/state", "/status"):
             return self.send(200, state())
+        if path == "/api/recent":
+            return self.send(200, recent())
         if path == "/api/update":
             return self.send(200, {"latest": "2.2", "available": VERSION["v"] != "2.2"})
         if path == "/api/frame":

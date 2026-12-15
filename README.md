@@ -122,19 +122,21 @@ On a phone, "Add to Home Screen" makes it open like an app.
 - **Live:** a live copy of the LED screen, a map of the planes overhead and a
   list with route, type, altitude, speed and distance. Tap a plane, then
   **Show on display** to put it on the wall for a minute.
+- **Live -> Recently overhead:** planes that flew over and have left, in the
+  last hour by default (30 minutes to 12 hours). Each is shown as it was when
+  closest to the house. The list holds 150 planes and clears on a restart.
 - **Live -> Follow a flight:** type a ticket's flight number (AC455) to keep
   that flight on the display wherever it is, with a countdown to landing.
   See [Following a flight](#following-a-flight).
 - **Area:** drag the pin (or tap the map) to set the house, and the radius
-  slider for how far out to look. Filters for altitude, speed, aircraft type
-  (airliners, regional & business jets, light aircraft, helicopters, other)
-  and **hide flights with unknown routes**.
+  slider for how far out to look. Filters for altitude, speed and
+  what to show (passenger airlines, cargo, private and business jets, light
+  aircraft, helicopters, military), and **hide flights with unknown routes**.
 - **Display:** theme (white like FlightWall, amber, or colour), layout
   (detailed, FlightWall with every line in the larger font, or simple: no numbers), airline name
   or flight number on top, logos on/off, slide animation, clock when quiet,
   which four numbers go along the bottom, how many planes to cycle and for
-  how long, which kinds of flights to show (passenger airlines, cargo,
-  private and business, military), and units. Also the airline logo manager (below).
+  how long, and units. Also the airline logo manager (below).
 - **Settings:** day and night brightness, night hours, and whether night
   dims or turns the screen off. Time zone, 24-hour clock, device info,
   restart and Change Wi-Fi.
@@ -223,7 +225,9 @@ open http://localhost:8000. It serves the app with made-up planes.
 
 ## Where the data comes from
 
-- **Positions:** [adsb.lol](https://adsb.lol/), a free, open community ADS-B feed, polled every 12 s.
+- **Positions:** [adsb.fi](https://adsb.fi/), a free community ADS-B feed for
+  personal, non-commercial use, polled every 12 s. If it doesn't answer, the display asks
+  [adsb.lol](https://adsb.lol/), which allows 500 requests a day (under two hours of polling).
   (airplanes.live now requires you to email them before using its API, so it isn't used.)
 - **Routes and airlines:** [adsbdb.com](https://www.adsbdb.com/), by callsign, cached on the device.
   Routes for the closest planes are looked up a few at a time, before they reach the screen.
@@ -259,7 +263,8 @@ Both are free, need no account, and are fine for personal use.
 - `src/types.cpp`: friendly aircraft names (A20N → A320neo) and aircraft classes
 - `src/web.cpp`: the JSON API behind the web app
 - `src/follow.cpp`, `src/follow_logic.h`: following one flight until it lands
-- `src/flight_kind.h`: tells passenger, cargo, private and military flights apart
+- `src/recent.cpp`: remembers planes that flew over and left
+- `src/flight_kind.h`: sorts flights into passenger, cargo, private, light, helicopter and military
 - `src/metric_line.h`: fitting two numbers on one line of the FlightWall layout
 - `test/`: checks for following, kinds of flights and fitting numbers, run by GitHub before each release
 - `src/ota.cpp`: Wi-Fi updates from GitHub releases

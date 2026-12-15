@@ -19,6 +19,7 @@
 #include "follow.h"
 #include "logos.h"
 #include "ota.h"
+#include "recent.h"
 #include "settings.h"
 #include "web.h"
 
@@ -105,6 +106,7 @@ static void poll() {
                     a.altFt, a.speedKt, a.distKm, compassPoint(a.bearingDeg));
     }
     prefetchRoutes();
+    recentPoll(gPlanes);
   } else {
     gFetchFails++;
     // Keep showing the last planes for a little while; then fall back to the clock.

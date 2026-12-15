@@ -18,5 +18,14 @@ int main() {
   assert(flightKind("", "", false) == KIND_PRIVATE);
   assert(flightKind("", "A20N", false) == KIND_PASSENGER);
   assert(flightKind("RCH4112", "C17", true) == KIND_MILITARY);
+  assert(flightKind("CFGKZ", "C172", false, false, true) == KIND_LIGHT);
+  assert(flightKind("PCM7712", "C208", false, false, true) == KIND_CARGO);  // light, but cargo
+  assert(flightKind("JCB1", "", false, true) == KIND_HELI);
+  assert(flightKind("", "H60", true, true) == KIND_MILITARY);
+
+  assert(mergeOldFilters(0x1F, 0x0F) == 0x3F);  // everything on stays everything on
+  assert(mergeOldFilters(0x1B, 0x0F) == 0x2F);  // light aircraft off
+  assert(mergeOldFilters(0x1F, 0x03) == 0x03);  // airlines and cargo only
+  assert(mergeOldFilters(0x08, 0x01) == 0x3F);  // showed nothing: start over
   puts("flight_kind: ok");
 }

@@ -2,7 +2,7 @@
 
 // Raise this for each release: pushing a new number to GitHub builds and
 // publishes it (.github/workflows/release.yml), and displays can install it.
-#define FIRMWARE_VERSION "2.3"
+#define FIRMWARE_VERSION "2.4"
 #define OTA_REPO "SamuelArchibald3/flight-display"
 
 // ---------------------------------------------------------------------------
@@ -49,7 +49,7 @@
 #define MDNS_NAME "flightdisplay"  // settings page at http://flightdisplay.local
 #define HTTP_USER_AGENT "FlightDisplay/1.0 (ESP32 hobby project)"
 
-// How often to ask adsb.lol for planes nearby. 10-15 s is polite and plenty
+// How often to ask adsb.fi for planes nearby. 10-15 s is polite and plenty
 // for planes passing overhead.
 #define POLL_INTERVAL_MS 12000
 

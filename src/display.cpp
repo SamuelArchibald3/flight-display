@@ -482,8 +482,8 @@ static void drawDetailed(const Aircraft& a, const Route& r, int index, int total
 //   +--------+  Air Canada                         y=5
 //   |  logo  |  YOW-YYZ                            y=16
 //   +--------+  A320neo                            y=27
-//   Alt:7.9kft,Spd:298kt                           y=41
-//   Vr:-1280fpm,Dst:25km                           y=53
+//   Alt:7.9kft                        Spd:298kt    y=41
+//   Vr:-1280fpm                        Dst:25km    y=53
 static void drawFlightWall(const Aircraft& a, const Route& r) {
   const int x = 39, w = SCREEN_W - x;
   drawLogo(r, a, 3, 3);
@@ -498,7 +498,15 @@ static void drawFlightWall(const Aircraft& a, const Route& r) {
   int n = pickMetrics(a, ms);
   for (int i = 0; i < n; i += 2) {
     MetricText pair[2] = {ms[i].text, i + 1 < n ? ms[i + 1].text : MetricText()};
-    text(1, n > 2 ? 41 + i * 6 : 47, metricLine(pair, min(2, n - i), 21).c_str(), P.value);
+    std::string line = metricLine(pair, min(2, n - i), 21);
+    int y = n > 2 ? 41 + i * 6 : 47;
+    size_t comma = line.find(',');
+    if (comma == std::string::npos) {
+      textCenter(y, line.c_str(), P.value);
+    } else {  // one at each edge, so the line fills the screen
+      text(2, y, line.substr(0, comma).c_str(), P.value);
+      textRight(COL_END, y, line.substr(comma + 1).c_str(), P.value);
+    }
   }
 }
 

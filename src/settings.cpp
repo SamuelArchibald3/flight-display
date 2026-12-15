@@ -1,5 +1,7 @@
 #include "settings.h"
 
+#include "flight_kind.h"
+
 #include <Preferences.h>
 
 Settings settings;
@@ -14,8 +16,8 @@ void settingsSanitize(Settings& s) {
   s.maxAltFt = constrain(s.maxAltFt, 0, 60000);
   s.minSpeedKt = constrain(s.minSpeedKt, 0, 1000);
   s.maxSpeedKt = constrain(s.maxSpeedKt, 0, 1000);
-  s.catMask &= 0x1F;
-  s.kindMask &= 0x0F;
+  s.kindMask &= 0x3F;
+  s.recentMin = constrain(s.recentMin, (uint16_t)15, (uint16_t)720);
   s.maxPlanes = constrain(s.maxPlanes, (uint8_t)1, (uint8_t)5);
   s.secondsPerPlane = constrain(s.secondsPerPlane, (uint8_t)3, (uint8_t)60);
   s.layout = min(s.layout, (uint8_t)2);
@@ -58,10 +60,11 @@ void settingsLoad() {
   s.maxAltFt = prefs.getInt("maxalt", d.maxAltFt);
   s.minSpeedKt = prefs.getInt("minspd", d.minSpeedKt);
   s.maxSpeedKt = prefs.getInt("maxspd", d.maxSpeedKt);
-  s.catMask = prefs.getUChar("cats", d.catMask);
   s.kindMask = prefs.getUChar("kinds", d.kindMask);
+  if (prefs.isKey("cats")) s.kindMask = mergeOldFilters(prefs.getUChar("cats", 0x1F), s.kindMask);
   s.hideNoRoute = prefs.getBool("hidenr", d.hideNoRoute);
 
+  s.recentMin = prefs.getUShort("recent", d.recentMin);
   if (prefs.isKey("follow")) s.follow = prefs.getString("follow", d.follow);
 
   s.maxPlanes = prefs.getUChar("maxpl", d.maxPlanes);
@@ -106,11 +109,12 @@ void settingsSave() {
   prefs.putInt("maxalt", s.maxAltFt);
   prefs.putInt("minspd", s.minSpeedKt);
   prefs.putInt("maxspd", s.maxSpeedKt);
-  prefs.putUChar("cats", s.catMask);
   prefs.putUChar("kinds", s.kindMask);
+  if (prefs.isKey("cats")) prefs.remove("cats");  // merged into "kinds" when loaded
   prefs.putBool("hidenr", s.hideNoRoute);
 
   prefs.putString("follow", s.follow);
+  prefs.putUShort("recent", s.recentMin);
 
   prefs.putUChar("maxpl", s.maxPlanes);
   prefs.putUChar("secs", s.secondsPerPlane);

@@ -45,7 +45,7 @@ struct Route {
 };
 
 // Fetch planes around settings.lat/lon, filtered by radius, altitude, speed,
-// aircraft class and kind of flight, sorted closest first. filteredOut (optional) gets the
+// and kind of flight, sorted closest first. filteredOut (optional) gets the
 // number of planes inside the radius that the filters removed. Returns false
 // on a network or parse error.
 bool fetchNearby(std::vector<Aircraft>& out, int* filteredOut = nullptr);
