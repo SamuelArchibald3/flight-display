@@ -239,7 +239,7 @@ void displaySetBrightnessPct(uint8_t pct) {
 //     AC455     A320neo              C-FGKZ        y=34
 //   --- . . . ----------------------------------   y=43  (page dots)
 //      ALT       SPD       VR       DST            y=47
-//     23000      410      +1280     6.2NW          y=56
+//     23000     410kt     +1280   6km NW          y=56
 // ---------------------------------------------------------------------------
 
 static const int COL_X = 38;              // right column x
@@ -254,7 +254,9 @@ static String flightNo(const Aircraft& a, const Route& r) {
 }
 
 struct Metric {
-  String value;     // detailed layout
+  String value;     // detailed layout, followed by its unit in the tiny font
+  String unit;      // speeds and distances only; the others don't fit
+  String dir;       // "NW", after a distance
   MetricText text;  // name, plus the value with its unit for the FlightWall layout
 };
 
@@ -284,7 +286,8 @@ static bool metricFor(const String& key, const Aircraft& a, Metric& m) {
     static const float k[] = {1.0f, 1.852f, 1.15078f};
     m.value = fmtInt(lroundf(a.speedKt * k[s.speedUnit]));
     static const char* unit[] = {"kt", "kmh", "mph"};
-    m.text = {"Spd", m.value.c_str(), unit[s.speedUnit], ""};
+    m.unit = unit[s.speedUnit];
+    m.text = {"Spd", m.value.c_str(), m.unit.c_str(), ""};
   } else if (key == "trk") {
     char b[6];
     snprintf(b, sizeof(b), "%03d", a.trackDeg);
@@ -304,13 +307,14 @@ static bool metricFor(const String& key, const Aircraft& a, Metric& m) {
   } else if (key == "dist") {
     float v = s.distUnit ? a.distKm * 0.621371f : a.distKm;
     String num = v < 10 ? String(v, 1) : String((int)lroundf(v));
-    m.value = num + compassPoint(a.bearingDeg);
-    m.text = {"Dst", num.c_str(), s.distUnit ? "mi" : "km", std::string(" ") + compassPoint(a.bearingDeg)};
+    m.value = v < 1 ? num : String((int)lroundf(v));  // no room for "6.2"
+    m.unit = s.distUnit ? "mi" : "km";
+    m.dir = compassPoint(a.bearingDeg);
+    m.text = {"Dst", num.c_str(), m.unit.c_str(), std::string(" ") + m.dir.c_str()};
   } else if (key == "togo") {
-    String num = fmtInt(s.distUnit ? lroundf(a.toGoKm * 0.621371f) : a.toGoKm);
-    const char* unit = s.distUnit ? "mi" : "km";
-    m.value = num + unit;
-    m.text = {"Left", num.c_str(), unit, ""};
+    m.value = fmtInt(s.distUnit ? lroundf(a.toGoKm * 0.621371f) : a.toGoKm);
+    m.unit = s.distUnit ? "mi" : "km";
+    m.text = {"Left", m.value.c_str(), m.unit.c_str(), ""};
   } else if (key == "eta") {
     m.value = fmtMinutes(a.etaMin);
     m.text = {"ETA", m.value.c_str(), "", ""};
@@ -480,18 +484,25 @@ static void drawDetailed(const Aircraft& a, const Route& r, int index, int total
   if (showDoing(a, index)) return drawDoing(a, labelY, valueY);
   Metric ms[4];
   int n = pickMetrics(a, ms);
-  if (n > 0) {
-    // A followed flight's third number is the longest: "2941km".
-    static const int followW[4] = {31, 22, 43, 32};
-    const bool uneven = n == 4 && a.doing.length() && ms[2].text.tag == "Left";
-    for (int i = 0, x0 = 0, colW; i < n; i++, x0 += colW) {
-      colW = uneven ? followW[i] : SCREEN_W / n;
-      String label = ms[i].text.tag.c_str();
-      label.toUpperCase();
-      textCenterIn(x0, colW, labelY, label, P.label);
-      String v = fitText(ms[i].value, colW - 1, 1);
-      textCenterIn(x0, colW, valueY, v, P.value);
-    }
+  // Each as wide as it needs, with equal gaps between them.
+  int valueW[4], colW[4], spare = SCREEN_W;
+  for (int i = 0; i < n; i++) {
+    valueW[i] = textW(ms[i].value, 1);
+    if (ms[i].unit.length()) valueW[i] += 1 + tinyW(ms[i].unit);
+    if (ms[i].dir.length()) valueW[i] += 2 + textW(ms[i].dir, 1);
+    colW[i] = max(valueW[i], textW(ms[i].text.tag.c_str(), 1));
+    spare -= colW[i];
+  }
+  for (int i = 0, used = 0; i < n; i++) {
+    int x0 = used + max(0, spare) * (2 * i + 1) / (2 * n);
+    used += colW[i];
+    String label = ms[i].text.tag.c_str();
+    label.toUpperCase();
+    textCenterIn(x0, colW[i], labelY, label, P.label);
+    int x = x0 + (colW[i] - valueW[i]) / 2;
+    text(x, valueY, ms[i].value, P.value);
+    if (ms[i].unit.length()) tiny(x + textW(ms[i].value, 1) + 1, valueY + 2, ms[i].unit, P.value);
+    if (ms[i].dir.length()) textRight(x + valueW[i], valueY, ms[i].dir, P.value);
   }
 }
 
