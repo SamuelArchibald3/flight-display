@@ -20,8 +20,8 @@ APP = os.path.join(ROOT, "web", "app.html")
 
 SETTINGS = {
     "lat": 45.4215, "lon": -75.6972, "radiusKm": 10, "minAltFt": 0, "maxAltFt": 45000,
-    "minSpeedKt": 0, "maxSpeedKt": 1000, "catMask": 31, "hideNoRoute": False,
-    "maxPlanes": 3, "secondsPerPlane": 6, "showFlightNumber": False, "showLogos": True,
+    "minSpeedKt": 0, "maxSpeedKt": 1000, "catMask": 31, "kindMask": 15, "hideNoRoute": False,
+    "follow": "", "maxPlanes": 3, "secondsPerPlane": 6, "showFlightNumber": False, "showLogos": True,
     "animate": True, "idleClock": True, "theme": 0, "metrics": "alt,spd,vr,dist",
     "logoUrl": "", "altUnit": 0, "speedUnit": 0,
     "vrUnit": 0, "distUnit": 0, "brightDayPct": 50, "brightNightPct": 10,
@@ -112,6 +112,17 @@ def frame():
     return struct.pack("<8192H", *px)
 
 
+def follow():
+    """AC455 flies, AC1 is out of range, AC2 has landed, the rest are waiting."""
+    n = SETTINGS["follow"]
+    st = {"": "", "AC455": "flying", "AC1": "lost", "AC2": "landed"}.get(n, "waiting")
+    out = {"flight": n, "status": st}
+    if st in ("flying", "lost", "landed"):
+        p = {k: v for k, v in PLANES[0].items() if k not in "bd"}
+        out.update(plane=p, toGoKm=941, etaMin=84, lostMin=95 if st == "lost" else 0)
+    return out
+
+
 def state():
     planes = []
     for p in PLANES:
@@ -135,7 +146,7 @@ def state():
                    "localTime": time.strftime("%Y-%m-%d %H:%M")},
         "showing": planes[0]["hex"] if planes else "",
         "sleeping": False, "filteredOut": 1, "logoDownload": prefetch_status(), "pinned": PIN.get("hex", "") if PIN.get("until", 0) > time.time() else "",
-        "settings": SETTINGS, "planes": planes,
+        "settings": SETTINGS, "planes": planes, "follow": follow(),
     }
 
 

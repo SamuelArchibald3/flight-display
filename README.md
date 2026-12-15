@@ -123,6 +123,9 @@ On a phone, "Add to Home Screen" makes it open like an app.
 - **Live:** a live copy of the LED screen, a map of the planes overhead and a
   list with route, type, altitude, speed and distance. Tap a plane, then
   **Show on display** to put it on the wall for a minute.
+- **Live -> Follow a flight:** type a ticket's flight number (AC455) to keep
+  that flight on the display wherever it is, with a countdown to landing.
+  See [Following a flight](#following-a-flight).
 - **Area:** drag the pin (or tap the map) to set the house, and the radius
   slider for how far out to look. Filters for altitude, speed, aircraft type
   (airliners, regional & business jets, light aircraft, helicopters, other)
@@ -130,7 +133,8 @@ On a phone, "Add to Home Screen" makes it open like an app.
 - **Display:** theme (white like FlightWall, amber, or colour), airline name
   or flight number on top, logos on/off, slide animation, clock when quiet,
   which four numbers go along the bottom, how many planes to cycle and for
-  how long, and units. Also the airline logo manager (below).
+  how long, which kinds of flights to show (passenger airlines, cargo,
+  private and business, military), and units. Also the airline logo manager (below).
 - **Settings:** day and night brightness, night hours, and whether night
   dims or turns the screen off. Time zone, 24-hour clock, device info,
   restart and Change Wi-Fi.
@@ -139,7 +143,7 @@ Changes save as soon as you make them. Keep daytime brightness at **60% or
 less** on the 6A supply.
 
 The map and the map tiles load from the internet on the phone (unpkg.com and
-CARTO). Everything else is served by the display itself.
+OpenStreetMap). Everything else is served by the display itself.
 
 `http://flightdisplay.local/status` (or `/api/state`) shows what it sees as JSON.
 
@@ -177,6 +181,23 @@ parts that wouldn't light up are trimmed, dim colours are brightened, and for
 a wide logo with a symbol beside its name (Air Canada's roundel, Air
 Transat's star) only the symbol is kept. A downloaded logo that is only a
 name (no symbol) becomes a badge in the logo's own colour.
+
+### Following a flight
+
+Until the flight takes off, the display carries on as normal. Then the flight
+stays on screen until 30 minutes after it lands, and following turns itself off.
+
+- Flight numbers repeat every day, so enter it on the day of travel, after any
+  earlier flight with the same number has landed.
+- The landing time is a rough estimate from distance and speed. Use the
+  airline's site for when to leave for the airport.
+- Over oceans nobody receives the plane. The display shows how long ago it was
+  last heard and keeps counting down.
+- Air Canada Express, Rouge and WestJet Encore ticket numbers work. Some other
+  airlines fly under a different callsign from the ticket (US regional
+  partners, some European airlines). For those, enter the callsign shown by a
+  flight tracking site, such as EDV4645.
+- If night mode is "screen off", the screen still turns off.
 
 ### Wi-Fi updates
 
@@ -237,6 +258,9 @@ Both are free, need no account, and are fine for personal use.
 - `src/logos.cpp`: downloading, decoding and storing airline logos
 - `src/types.cpp`: friendly aircraft names (A20N → A320neo) and aircraft classes
 - `src/web.cpp`: the JSON API behind the web app
+- `src/follow.cpp`, `src/follow_logic.h`: following one flight until it lands
+- `src/flight_kind.h`: tells passenger, cargo, private and military flights apart
+- `test/`: checks for following and kinds of flights, run by GitHub before each release
 - `src/ota.cpp`: Wi-Fi updates from GitHub releases
 - `.github/workflows/release.yml`: builds and publishes new versions
 - `src/settings.cpp`: saving settings to flash

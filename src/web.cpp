@@ -28,6 +28,7 @@
 
 #include "config.h"
 #include "display.h"
+#include "follow.h"
 #include "logos.h"
 #include "ota.h"
 #include "settings.h"
@@ -69,7 +70,9 @@ static void settingsToJson(JsonObject o) {
   o["minSpeedKt"] = s.minSpeedKt;
   o["maxSpeedKt"] = s.maxSpeedKt;
   o["catMask"] = s.catMask;
+  o["kindMask"] = s.kindMask;
   o["hideNoRoute"] = s.hideNoRoute;
+  o["follow"] = s.follow;
   o["maxPlanes"] = s.maxPlanes;
   o["secondsPerPlane"] = s.secondsPerPlane;
   o["showFlightNumber"] = s.showFlightNumber;
@@ -114,7 +117,9 @@ static void handleSettings() {
   take(in, "minSpeedKt", s.minSpeedKt);
   take(in, "maxSpeedKt", s.maxSpeedKt);
   take(in, "catMask", s.catMask);
+  take(in, "kindMask", s.kindMask);
   take(in, "hideNoRoute", s.hideNoRoute);
+  take(in, "follow", s.follow);
   take(in, "maxPlanes", s.maxPlanes);
   take(in, "secondsPerPlane", s.secondsPerPlane);
   take(in, "showFlightNumber", s.showFlightNumber);
@@ -154,6 +159,40 @@ static void handleSettings() {
 // ---------------------------------------------------------------------------
 // State
 // ---------------------------------------------------------------------------
+
+static void planeToJson(const Aircraft& a, const Route* r, JsonObject o) {
+  o["hex"] = a.hex;
+  o["cs"] = a.callsign;
+  o["reg"] = a.reg;
+  o["type"] = a.type;
+  o["typeName"] = typeName(a.type);
+  o["cls"] = className((AircraftClass)a.cls);
+  o["alt"] = a.altFt;
+  o["spd"] = a.speedKt;
+  o["vr"] = a.vrFpm;
+  o["trk"] = a.trackDeg;
+  o["lat"] = serialized(String(a.lat, 4));
+  o["lon"] = serialized(String(a.lon, 4));
+  o["dist"] = serialized(String(a.distKm, 2));
+  o["dir"] = compassPoint(a.bearingDeg);
+  if (r) {
+    JsonObject ro = o["route"].to<JsonObject>();
+    ro["known"] = r->known;
+    if (r->known) {
+      ro["airline"] = r->airline;
+      ro["iata"] = r->airlineIata;
+      ro["icao"] = r->airlineIcao;
+      ro["fn"] = r->flightNumber;
+      ro["from"] = r->originCode;
+      ro["fromCity"] = r->originCity;
+      ro["to"] = r->destCode;
+      ro["toCity"] = r->destCity;
+      o["logo"] = logoHas(r->airlineIata, r->airlineIcao)
+                      ? (r->airlineIata.length() ? r->airlineIata : r->airlineIcao)
+                      : String("");
+    }
+  }
+}
 
 static void handleState() {
   JsonDocument doc;
@@ -196,39 +235,20 @@ static void handleState() {
 
   JsonArray arr = doc["planes"].to<JsonArray>();
   for (const Aircraft& a : gPlanes) {
-    JsonObject o = arr.add<JsonObject>();
-    o["hex"] = a.hex;
-    o["cs"] = a.callsign;
-    o["reg"] = a.reg;
-    o["type"] = a.type;
-    o["typeName"] = typeName(a.type);
-    o["cls"] = className((AircraftClass)a.cls);
-    o["alt"] = a.altFt;
-    o["spd"] = a.speedKt;
-    o["vr"] = a.vrFpm;
-    o["trk"] = a.trackDeg;
-    o["lat"] = serialized(String(a.lat, 4));
-    o["lon"] = serialized(String(a.lon, 4));
-    o["dist"] = serialized(String(a.distKm, 2));
-    o["dir"] = compassPoint(a.bearingDeg);
     Route r;
-    if (peekRoute(a.callsign, r)) {
-      JsonObject ro = o["route"].to<JsonObject>();
-      ro["known"] = r.known;
-      if (r.known) {
-        ro["airline"] = r.airline;
-        ro["iata"] = r.airlineIata;
-        ro["icao"] = r.airlineIcao;
-        ro["fn"] = r.flightNumber;
-        ro["from"] = r.originCode;
-        ro["fromCity"] = r.originCity;
-        ro["to"] = r.destCode;
-        ro["toCity"] = r.destCity;
-        o["logo"] = logoHas(r.airlineIata, r.airlineIcao)
-                        ? (r.airlineIata.length() ? r.airlineIata : r.airlineIcao)
-                        : String("");
-      }
-    }
+    bool looked = peekRoute(a.callsign, r);
+    planeToJson(a, looked ? &r : nullptr, arr.add<JsonObject>());
+  }
+
+  static const char* followNames[] = {"", "waiting", "flying", "lost", "landed"};
+  JsonObject fo = doc["follow"].to<JsonObject>();
+  fo["flight"] = settings.follow;
+  fo["status"] = followNames[followStatus()];
+  if (const Aircraft* a = followPlane()) {
+    planeToJson(*a, &followRoute(), fo["plane"].to<JsonObject>());
+    fo["toGoKm"] = a->toGoKm;
+    fo["etaMin"] = a->etaMin;
+    fo["lostMin"] = a->lostMin;
   }
   sendJson(doc);
 }

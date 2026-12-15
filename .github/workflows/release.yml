@@ -18,6 +18,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Test
+        run: |
+          for t in test/*_test.cpp; do g++ -std=c++11 "$t" -o /tmp/t && /tmp/t; done
       - name: Build
         run: |
           pip install platformio

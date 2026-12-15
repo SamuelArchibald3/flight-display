@@ -16,7 +16,7 @@
 
 static float toRad(float d) { return d * (float)M_PI / 180.0f; }
 
-static float haversineKm(float lat1, float lon1, float lat2, float lon2) {
+float distanceKm(float lat1, float lon1, float lat2, float lon2) {
   const float R = 6371.0f;
   float dLat = toRad(lat2 - lat1);
   float dLon = toRad(lon2 - lon1);
@@ -25,7 +25,7 @@ static float haversineKm(float lat1, float lon1, float lat2, float lon2) {
   return 2 * R * atan2f(sqrtf(a), sqrtf(1 - a));
 }
 
-static float bearingTo(float lat1, float lon1, float lat2, float lon2) {
+float bearingTo(float lat1, float lon1, float lat2, float lon2) {
   float y = sinf(toRad(lon2 - lon1)) * cosf(toRad(lat2));
   float x = cosf(toRad(lat1)) * sinf(toRad(lat2)) -
             sinf(toRad(lat1)) * cosf(toRad(lat2)) * cosf(toRad(lon2 - lon1));
@@ -161,6 +161,46 @@ int httpGetBytes(const String& url, uint8_t** data, size_t* len, size_t maxLen,
 // Planes nearby (adsb.lol: free, no key, readsb-style JSON)
 // ---------------------------------------------------------------------------
 
+static int fetchAircraft(const String& url, JsonDocument& doc) {
+  JsonDocument filter;
+  JsonObject f = filter["ac"].add<JsonObject>();
+  for (const char* key : {"hex", "flight", "r", "t", "alt_baro", "alt_geom", "gs", "track", "true_heading",
+                          "baro_rate", "geom_rate", "category", "dbFlags", "lat", "lon"})
+    f[key] = true;
+  int code = httpGetJson(url, doc, &filter);
+  if (code != 200) Serial.printf("[planes] fetch failed: %d\n", code);
+  return code;
+}
+
+// False if the plane has no position or altitude.
+static bool parseAircraft(JsonObject ac, Aircraft& a) {
+  if (!ac["lat"].is<float>() || !ac["lon"].is<float>()) return false;
+  // alt_baro is the string "ground" for planes on the ground.
+  if (ac["alt_baro"].is<int>()) a.altFt = ac["alt_baro"].as<int>();
+  else if (ac["alt_baro"].is<const char*>()) a.onGround = true;
+  else if (ac["alt_geom"].is<int>()) a.altFt = ac["alt_geom"].as<int>();
+  else return false;
+
+  a.lat = ac["lat"];
+  a.lon = ac["lon"];
+  a.distKm = distanceKm(settings.lat, settings.lon, a.lat, a.lon);
+  a.bearingDeg = bearingTo(settings.lat, settings.lon, a.lat, a.lon);
+  a.speedKt = (int)(ac["gs"] | 0.0f);
+  a.hex = ac["hex"] | "";
+  a.callsign = ac["flight"] | "";
+  a.callsign.trim();
+  a.reg = ac["r"] | "";
+  a.type = ac["t"] | "";
+  a.category = ac["category"] | "";
+  a.cls = classify(a.category, a.type);
+  a.kind = flightKind(a.callsign.c_str(), a.type.c_str(), (ac["dbFlags"] | 0) & 1);  // bit 0: military
+  if (ac["baro_rate"].is<int>()) a.vrFpm = ac["baro_rate"].as<int>();
+  else if (ac["geom_rate"].is<int>()) a.vrFpm = ac["geom_rate"].as<int>();
+  if (ac["track"].is<float>()) a.trackDeg = (int)lroundf(ac["track"].as<float>()) % 360;
+  else if (ac["true_heading"].is<float>()) a.trackDeg = (int)lroundf(ac["true_heading"].as<float>()) % 360;
+  return true;
+}
+
 bool fetchNearby(std::vector<Aircraft>& out, int* filteredOut) {
   out.clear();
   int rejected = 0;
@@ -169,76 +209,21 @@ bool fetchNearby(std::vector<Aircraft>& out, int* filteredOut) {
   // filter precisely by distance ourselves.
   int radiusNm = (int)ceilf(settings.radiusKm / 1.852f) + 1;
   radiusNm = constrain(radiusNm, 1, 250);
-  String url = "https://api.adsb.lol/v2/point/" + String(settings.lat, 4) + "/" +
-               String(settings.lon, 4) + "/" + String(radiusNm);
-
-  JsonDocument filter;
-  JsonObject f = filter["ac"].add<JsonObject>();
-  f["hex"] = true;
-  f["flight"] = true;
-  f["r"] = true;
-  f["t"] = true;
-  f["alt_baro"] = true;
-  f["alt_geom"] = true;
-  f["gs"] = true;
-  f["track"] = true;
-  f["true_heading"] = true;
-  f["baro_rate"] = true;
-  f["geom_rate"] = true;
-  f["category"] = true;
-  f["lat"] = true;
-  f["lon"] = true;
-
   JsonDocument doc;
-  int code = httpGetJson(url, doc, &filter);
-  if (code != 200) {
-    Serial.printf("[planes] fetch failed: %d\n", code);
+  if (fetchAircraft("https://api.adsb.lol/v2/point/" + String(settings.lat, 4) + "/" +
+                        String(settings.lon, 4) + "/" + String(radiusNm), doc) != 200)
     return false;
-  }
 
   for (JsonObject ac : doc["ac"].as<JsonArray>()) {
-    if (!ac["lat"].is<float>() || !ac["lon"].is<float>()) continue;
-
-    float lat = ac["lat"], lon = ac["lon"];
-    float d = haversineKm(settings.lat, settings.lon, lat, lon);
-    if (d > settings.radiusKm) continue;
-
-    // alt_baro is the string "ground" for planes on the ground.
-    int alt;
-    if (ac["alt_baro"].is<int>()) alt = ac["alt_baro"].as<int>();
-    else if (ac["alt_geom"].is<int>() && !ac["alt_baro"].is<const char*>()) alt = ac["alt_geom"].as<int>();
-    else continue;
-
-    // From here on, a skipped plane is in the area but filtered out.
-    int speed = (int)(ac["gs"] | 0.0f);
-    if (alt < settings.minAltFt || alt > settings.maxAltFt ||
-        speed < settings.minSpeedKt || speed > settings.maxSpeedKt) {
-      rejected++;
-      continue;
-    }
-
     Aircraft a;
-    a.hex = ac["hex"] | "";
-    a.callsign = ac["flight"] | "";
-    a.callsign.trim();
-    a.reg = ac["r"] | "";
-    a.type = ac["t"] | "";
-    a.category = ac["category"] | "";
-    a.cls = classify(a.category, a.type);
-    if (!(settings.catMask & (1 << a.cls))) {
+    if (!parseAircraft(ac, a) || a.onGround || a.distKm > settings.radiusKm) continue;
+    // From here on, a skipped plane is in the area but filtered out.
+    if (a.altFt < settings.minAltFt || a.altFt > settings.maxAltFt ||
+        a.speedKt < settings.minSpeedKt || a.speedKt > settings.maxSpeedKt ||
+        !(settings.catMask & (1 << a.cls)) || !(settings.kindMask & (1 << a.kind))) {
       rejected++;
       continue;
     }
-    a.altFt = alt;
-    a.speedKt = speed;
-    if (ac["baro_rate"].is<int>()) a.vrFpm = ac["baro_rate"].as<int>();
-    else if (ac["geom_rate"].is<int>()) a.vrFpm = ac["geom_rate"].as<int>();
-    if (ac["track"].is<float>()) a.trackDeg = (int)lroundf(ac["track"].as<float>()) % 360;
-    else if (ac["true_heading"].is<float>()) a.trackDeg = (int)lroundf(ac["true_heading"].as<float>()) % 360;
-    a.lat = lat;
-    a.lon = lon;
-    a.distKm = d;
-    a.bearingDeg = bearingTo(settings.lat, settings.lon, lat, lon);
     out.push_back(a);
   }
 
@@ -246,6 +231,24 @@ bool fetchNearby(std::vector<Aircraft>& out, int* filteredOut) {
   std::sort(out.begin(), out.end(),
             [](const Aircraft& a, const Aircraft& b) { return a.distKm < b.distKm; });
   return true;
+}
+
+bool fetchCallsigns(const String& callsigns, std::vector<Aircraft>& out) {
+  out.clear();
+  JsonDocument doc;
+  if (fetchAircraft("https://api.adsb.lol/v2/callsign/" + callsigns, doc) != 200) return false;
+  for (JsonObject ac : doc["ac"].as<JsonArray>()) {
+    Aircraft a;
+    if (parseAircraft(ac, a)) out.push_back(a);
+  }
+  return true;
+}
+
+bool airlineIcao(const String& iata, String& icao) {
+  JsonDocument doc;
+  int code = httpGetJson("https://api.adsbdb.com/v0/airline/" + iata, doc, nullptr);
+  icao = code == 200 ? doc["response"][0]["icao"] | "" : "";
+  return code == 200 || code == 404;
 }
 
 // ---------------------------------------------------------------------------
@@ -318,10 +321,22 @@ Route lookupRoute(const String& callsign) {
       r.airlineIata = fr["airline"]["iata"] | "";
       r.airlineIcao = fr["airline"]["icao"] | "";
       r.flightNumber = fr["callsign_iata"] | "";
+      // Canadian airlines adsbdb has no 2-letter code for.
+      static const char* fixes[][3] = {{"ROU", "AC", "Air Canada Rouge"}, {"WEN", "WS", "WestJet Encore"},
+                                       {"FLE", "F8", "Flair Airlines"}};
+      for (auto& x : fixes) {
+        if (r.airlineIcao != x[0] || r.airlineIata.length()) continue;
+        r.airlineIata = x[1];
+        r.airline = x[2];
+        r.flightNumber = x[1] + r.flightNumber;
+      }
       r.originCode = airportCode(fr["origin"]);
       r.originCity = asciiFold(fr["origin"]["municipality"] | "");
       r.destCode = airportCode(fr["destination"]);
       r.destCity = asciiFold(fr["destination"]["municipality"] | "");
+      r.hasDestPos = fr["destination"]["latitude"].is<float>() && fr["destination"]["longitude"].is<float>();
+      r.destLat = fr["destination"]["latitude"] | 0.0f;
+      r.destLon = fr["destination"]["longitude"] | 0.0f;
       if (r.originCode.isEmpty() || r.destCode.isEmpty()) r.known = false;
     }
     cachePut(callsign, r);

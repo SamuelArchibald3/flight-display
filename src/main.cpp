@@ -16,6 +16,7 @@
 #include "config.h"
 #include "display.h"
 #include "flights.h"
+#include "follow.h"
 #include "logos.h"
 #include "ota.h"
 #include "settings.h"
@@ -110,6 +111,7 @@ static void poll() {
     if (gFetchFails >= MAX_FAILS_BEFORE_OFFLINE) gPlanes.clear();
   }
   buildShowList();
+  followPoll();
 }
 
 static int findPlane(const String& hex) {
@@ -128,6 +130,15 @@ static void render(bool force) {
     const Aircraft& a = gPlanes[pinned];
     drawFlight(a, lookupRoute(a.callsign), 0, 1, 0);
     gShowingHex = a.hex;
+    lastMinuteDrawn = -1;
+    return;
+  }
+
+  // The followed flight stays on screen until it lands.
+  if (const Aircraft* a = followPlane()) {
+    if (!force && gShowingHex == a->hex) return;  // redrawn after every poll
+    drawFlight(*a, followRoute(), 0, 1, 0);
+    gShowingHex = a->hex;
     lastMinuteDrawn = -1;
     return;
   }

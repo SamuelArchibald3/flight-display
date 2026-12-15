@@ -257,6 +257,13 @@ struct Metric {
   String label, value;
 };
 
+static String fmtMinutes(int m) {
+  if (m < 60) return String(m) + "m";
+  char b[12];
+  snprintf(b, sizeof(b), m < 600 ? "%dh%02dm" : "%dh%02d", m / 60, m % 60);  // 5 characters fit
+  return b;
+}
+
 static bool metricFor(const String& key, const Aircraft& a, Metric& m) {
   const Settings& s = settings;
   if (key == "alt") {
@@ -288,6 +295,15 @@ static bool metricFor(const String& key, const Aircraft& a, Metric& m) {
     float v = s.distUnit ? a.distKm * 0.621371f : a.distKm;
     m.label = s.distUnit ? "DIST MI" : "DIST KM";
     m.value = (v < 10 ? String(v, 1) : String((int)lroundf(v))) + compassPoint(a.bearingDeg);
+  } else if (key == "togo") {
+    m.label = s.distUnit ? "TO GO MI" : "TO GO KM";
+    m.value = fmtInt(s.distUnit ? lroundf(a.toGoKm * 0.621371f) : a.toGoKm);
+  } else if (key == "eta") {
+    m.label = "LANDS IN";
+    m.value = fmtMinutes(a.etaMin);
+  } else if (key == "seen") {
+    m.label = "SEEN AGO";
+    m.value = fmtMinutes(a.lostMin);
   } else {
     return false;
   }
@@ -409,10 +425,20 @@ static void drawFlightBody(const Aircraft& a, const Route& r, int index, int tot
     }
   }
 
+  if (a.landed) {
+    textCenter(52, "LANDED", P.top);
+    return;
+  }
+
   // ---- Metrics --------------------------------------------------------------
   Metric ms[4];
   int n = 0;
-  String keys = s.metrics + ",";
+  // The followed flight counts down to landing. With no signal, its altitude
+  // and speed are out of date, so leave them out.
+  String keys = s.metrics;
+  if (a.lostMin) keys = a.etaMin >= 0 ? "seen,togo,eta" : "seen";
+  else if (a.etaMin >= 0) keys = "alt,spd,togo,eta";
+  keys += ",";
   int start = 0;
   while (n < 4) {
     int comma = keys.indexOf(',', start);

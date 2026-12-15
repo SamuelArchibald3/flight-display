@@ -3,6 +3,7 @@
 
 #include <vector>
 
+#include "flight_kind.h"
 #include "settings.h"
 
 struct Aircraft {
@@ -12,6 +13,7 @@ struct Aircraft {
   String type;      // ICAO type code, e.g. "A320" (may be empty)
   String category;  // ADS-B emitter category, e.g. "A3" (may be empty)
   AircraftClass cls = CLS_OTHER;
+  FlightKind kind = KIND_PRIVATE;
   int altFt = 0;
   int speedKt = 0;
   int vrFpm = 0;       // vertical rate, ft/min (+ climbing)
@@ -19,6 +21,13 @@ struct Aircraft {
   float lat = 0, lon = 0;
   float distKm = 0;
   float bearingDeg = 0;  // direction from home to the plane
+  bool onGround = false;
+
+  // Only set on the followed flight (follow.cpp).
+  int toGoKm = -1;  // to its destination, -1 if unknown
+  int etaMin = -1;  // minutes until landing, -1 if unknown
+  int lostMin = 0;  // minutes since anyone received it
+  bool landed = false;
 };
 
 struct Route {
@@ -31,13 +40,25 @@ struct Route {
   String originCity;   // "Ottawa"
   String destCode;
   String destCity;
+  bool hasDestPos = false;
+  float destLat = 0, destLon = 0;
 };
 
-// Fetch planes around settings.lat/lon, filtered by radius, altitude, speed
-// and aircraft class, sorted closest first. filteredOut (optional) gets the
+// Fetch planes around settings.lat/lon, filtered by radius, altitude, speed,
+// aircraft class and kind of flight, sorted closest first. filteredOut (optional) gets the
 // number of planes inside the radius that the filters removed. Returns false
 // on a network or parse error.
 bool fetchNearby(std::vector<Aircraft>& out, int* filteredOut = nullptr);
+
+// Fetch planes by callsign (comma separated), wherever they are. Unfiltered,
+// and includes planes on the ground. Returns false on a network or parse error.
+bool fetchCallsigns(const String& callsigns, std::vector<Aircraft>& out);
+
+// "AC" -> "ACA", or "" if nobody uses that code. Returns false if the lookup failed.
+bool airlineIcao(const String& iata, String& icao);
+
+float distanceKm(float lat1, float lon1, float lat2, float lon2);
+float bearingTo(float lat1, float lon1, float lat2, float lon2);
 
 // Look up origin/destination for a callsign. Results (including "unknown")
 // are cached, so calling this every poll is cheap.

@@ -24,7 +24,12 @@ struct Settings {
   int minSpeedKt = 0;
   int maxSpeedKt = 1000;
   uint8_t catMask = 0x1F;    // which AircraftClass bits to show (all by default)
+  uint8_t kindMask = 0x0F;   // which FlightKind bits to show (all by default)
   bool hideNoRoute = false;  // skip planes whose route can't be found
+
+  // ---- Follow one flight --------------------------------------------------
+  // Flight number ("AC455") to keep on screen wherever it is. "" = off.
+  String follow = "";
 
   // ---- Display layout -----------------------------------------------------
   uint8_t maxPlanes = 3;         // cycle through the closest N planes (1-5)

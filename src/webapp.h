@@ -87,6 +87,9 @@ h2:first-child{margin-top:4px}
 .empty svg{opacity:.4;margin-bottom:6px}
 
 /* form controls */
+[hidden]{display:none!important}
+/* OpenStreetMap only has light tiles */
+.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}.row:first-child{padding-top:2px}
 .row label,.row .lbl{flex:1}
@@ -178,6 +181,17 @@ nav svg{width:23px;height:23px}
 <!-- ================= LIVE ================= -->
 <section class="tab on" id="t-live">
   <div class="led" id="led"><canvas id="frame" width="1024" height="512"></canvas><span class="cap" id="ledcap">live</span></div>
+  <h2>Follow a flight</h2>
+  <div class="card">
+    <form class="row" id="followForm"><label for="followNo">Flight number<small>Stays on the display, anywhere in the world, until it lands</small></label>
+      <span class="pair"><input type="text" id="followNo" placeholder="AC455" maxlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false" style="width:92px">
+      <button class="btn pri" id="followGo">Follow</button></span></form>
+    <div id="followOn" hidden>
+      <div class="row"><span class="lbl"><b id="followTitle"></b><small id="followText" role="status"></small></span>
+        <button class="btn" id="followStop">Stop</button></div>
+      <div class="pl-actions" style="display:flex"><a class="btn" id="followMap" target="_blank" rel="noopener" hidden>See on map ↗</a></div>
+    </div>
+  </div>
   <h2>Overhead</h2>
   <div class="card flush"><div class="map" id="liveMap"></div></div>
   <div class="card flush" id="planes"></div>
@@ -250,6 +264,15 @@ nav svg{width:23px;height:23px}
       <input type="range" id="secondsPerPlane" min="3" max="30" step="1"></div>
   </div>
 
+  <h2>Kinds of flights</h2>
+  <div class="card">
+    <div class="chipsel" id="kinds">
+      <button data-bit="0">Passenger airlines</button><button data-bit="1">Cargo</button>
+      <button data-bit="2">Private &amp; business</button><button data-bit="3">Military</button>
+    </div>
+    <small class="hint" style="margin-top:10px">Tap a kind to show or hide it. Private includes flying schools, medical and police. Helicopters and light aircraft have their own switches under Area. A flight you follow always shows.</small>
+  </div>
+
   <h2>Units</h2>
   <div class="card">
     <div class="row"><span class="lbl">Altitude</span><div class="seg" id="altUnit"><button data-v="0">ft</button><button data-v="1">m</button></div></div>
@@ -317,7 +340,7 @@ nav svg{width:23px;height:23px}
     <button class="btn danger" id="resetwifi">Change Wi-Fi</button>
   </div>
   <p class="hint" id="updMsg" role="status" style="margin:14px 4px" hidden></p>
-  <p class="hint" style="margin:14px 4px">Flight data: adsb.lol · Routes: adsbdb.com · Maps: © OpenStreetMap, © CARTO</p>
+  <p class="hint" style="margin:14px 4px">Flight data: adsb.lol · Routes: adsbdb.com · Maps: © OpenStreetMap</p>
 </section>
 </main>
 
@@ -525,10 +548,38 @@ $("#planes").addEventListener("click", async e => {
   $$(".plane").forEach(c => c.classList.toggle("open", c.dataset.hex === openHex));
 });
 
+// ---------------------------------------------------------------- follow a flight
+const mins = m => m < 60 ? m + " min" : `${m / 60 | 0} h ${m % 60} min`;
+function renderFollow() {
+  const f = state.follow || {}, p = f.plane, r = p && p.route;
+  $("#followForm").hidden = !!f.flight; $("#followOn").hidden = !f.flight;
+  if (!f.flight) return;
+  $("#followTitle").textContent = f.flight + (r && r.known ? ` · ${r.fromCity || r.from} to ${r.toCity || r.to}` : "");
+  const left = f.etaMin >= 0 ? `Lands in about ${mins(f.etaMin)}, near ${new Date(Date.now() + f.etaMin * 6e4).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}.` : "";
+  $("#followText").textContent = {
+    waiting: "Not in the air yet, or not found. It goes on the display once it takes off.",
+    flying: p && `${left} ${fmt.alt(p.alt)}, ${fmt.spd(p.spd)}.`,
+    lost: `No signal for ${mins(f.lostMin || 0)}, which is normal over oceans. ${left}`,
+    landed: "Landed. The display goes back to normal within half an hour.",
+  }[f.status] || "Looking for it…";
+  const a = $("#followMap"); a.hidden = !p;
+  if (p) a.href = "https://globe.adsb.lol/?icao=" + encodeURIComponent(p.hex);
+}
+async function follow(flight) {
+  try { await api("/api/settings", {follow: flight}); S.follow = flight; toast(flight ? "Looking for " + flight : "Stopped following");
+    $("#followNo").value = ""; setTimeout(refresh, 900); }
+  catch (e) { toast(e.message, true); }
+}
+$("#followForm").onsubmit = e => { e.preventDefault();
+  const v = $("#followNo").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (v.length < 3) return toast("Type a flight number like AC455", true);
+  follow(v); };
+$("#followStop").onclick = () => follow("");
+
 // ---------------------------------------------------------------- maps
 const hasMap = () => typeof L !== "undefined";
-const TILES = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
-const ATTR = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>';
+const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const ATTR = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const planeSvg = deg => `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" style="transform:rotate(${deg}deg)"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>`;
 function homeIcon() { return L.divIcon({className: "", html: '<div class="home-ico"></div>', iconSize: [18, 18], iconAnchor: [9, 9]}); }
 function noMap(id) { const el = $(id); if (el && !el.dataset.nomap) { el.dataset.nomap = 1; el.classList.remove("map"); el.innerHTML = '<div class="nomap">Map unavailable (needs internet on this phone).</div>'; } }
@@ -539,7 +590,7 @@ function renderLiveMap() {
   const c = [S.lat, S.lon];
   if (!liveMap) {
     liveMap = L.map("liveMap", {zoomControl: false, attributionControl: true}).setView(c, 11);
-    L.tileLayer(TILES, {attribution: ATTR, subdomains: "abcd", maxZoom: 19}).addTo(liveMap);
+    L.tileLayer(TILES, {attribution: ATTR, maxZoom: 19}).addTo(liveMap);
     liveCircle = L.circle(c, {radius: S.radiusKm * 1000, color: "#ffb000", weight: 1.5, fillOpacity: .04, dashArray: "4 6"}).addTo(liveMap);
     liveHome = L.marker(c, {icon: homeIcon(), interactive: false}).addTo(liveMap);
     liveLayer = L.layerGroup().addTo(liveMap);
@@ -566,7 +617,7 @@ function initAreaMap() {
   const c = [S.lat, S.lon];
   if (!areaMap) {
     areaMap = L.map("areaMap", {zoomControl: true}).setView(c, 11);
-    L.tileLayer(TILES, {attribution: ATTR, subdomains: "abcd", maxZoom: 19}).addTo(areaMap);
+    L.tileLayer(TILES, {attribution: ATTR, maxZoom: 19}).addTo(areaMap);
     areaCircle = L.circle(c, {radius: S.radiusKm * 1000, color: "#ffb000", weight: 2, fillOpacity: .07}).addTo(areaMap);
     areaHome = L.marker(c, {icon: homeIcon(), draggable: true}).addTo(areaMap);
     const move = ll => { areaHome.setLatLng(ll); areaCircle.setLatLng(ll);
@@ -623,11 +674,12 @@ function buildStatic() {
     });
 
   // aircraft classes
-  $$("#cats button").forEach(b => b.onclick = () => {
-    const bit = 1 << +b.dataset.bit, m = S.catMask ^ bit;
-    if (!m) return toast("Keep at least one type", true);
-    b.classList.toggle("on", !!(m & bit)); set("catMask", m);
-  });
+  for (const [id, key] of [["cats", "catMask"], ["kinds", "kindMask"]])
+    $$("#" + id + " button").forEach(b => b.onclick = () => {
+      const bit = 1 << +b.dataset.bit, m = S[key] ^ bit;
+      if (!m) return toast("Keep at least one", true);
+      b.classList.toggle("on", !!(m & bit)); set(key, m);
+    });
 
   $("#nightStartHour").onchange = e => set("nightStartHour", +e.target.value);
   $("#nightEndHour").onchange = e => set("nightEndHour", +e.target.value);
@@ -663,7 +715,8 @@ function fillControls() {
   for (const id of ["hideNoRoute", "showLogos", "animate", "idleClock", "clock24h"]) $("#" + id).checked = !!S[id];
   for (const id of ["showFlightNumber", "altUnit", "speedUnit", "vrUnit", "distUnit", "nightMode", "theme"])
     $$("#" + id + " button").forEach(b => b.classList.toggle("on", String(S[id]) === b.dataset.v));
-  $$("#cats button").forEach(b => b.classList.toggle("on", !!(S.catMask & (1 << +b.dataset.bit))));
+  for (const [id, key] of [["cats", "catMask"], ["kinds", "kindMask"]])
+    $$("#" + id + " button").forEach(b => b.classList.toggle("on", !!(S[key] & (1 << +b.dataset.bit))));
   const m = String(S.metrics || "").split(",").filter(Boolean);
   $$("#metrics select").forEach((sel, i) => sel.value = m[i] || "");
   $("#nightStartHour").value = S.nightStartHour; $("#nightEndHour").value = S.nightEndHour;
@@ -914,7 +967,7 @@ async function refresh() {
     else setStatus("ok", n ? `${n} overhead` : "Quiet skies");
     $("#led").classList.toggle("dim", state.sleeping);
     $("#ledcap").textContent = state.sleeping ? "screen off (night)" : "live";
-    renderPlanes(); renderLiveMap(); renderPrefetch();
+    renderFollow(); renderPlanes(); renderLiveMap(); renderPrefetch();
     if (tab === "device") renderInfo();
   } catch (e) { console.error(e); setStatus("bad", "Can't reach display"); }
 }

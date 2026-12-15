@@ -15,6 +15,7 @@ void settingsSanitize(Settings& s) {
   s.minSpeedKt = constrain(s.minSpeedKt, 0, 1000);
   s.maxSpeedKt = constrain(s.maxSpeedKt, 0, 1000);
   s.catMask &= 0x1F;
+  s.kindMask &= 0x0F;
   s.maxPlanes = constrain(s.maxPlanes, (uint8_t)1, (uint8_t)5);
   s.secondsPerPlane = constrain(s.secondsPerPlane, (uint8_t)3, (uint8_t)60);
   s.theme = min(s.theme, (uint8_t)2);
@@ -27,6 +28,10 @@ void settingsSanitize(Settings& s) {
   s.nightStartHour = min(s.nightStartHour, (uint8_t)23);
   s.nightEndHour = min(s.nightEndHour, (uint8_t)23);
   s.nightMode = min(s.nightMode, (uint8_t)1);
+  String follow;  // goes into URLs: letters and digits only
+  for (char c : s.follow)
+    if (isalnum((unsigned char)c) && follow.length() < 8) follow += (char)toupper((unsigned char)c);
+  s.follow = follow;
   if (s.metrics.length() > 40) s.metrics = s.metrics.substring(0, 40);
   if (s.logoUrl.length() > 200) s.logoUrl = s.logoUrl.substring(0, 200);
   if (s.tz.length() == 0) s.tz = Settings().tz;
@@ -53,7 +58,10 @@ void settingsLoad() {
   s.minSpeedKt = prefs.getInt("minspd", d.minSpeedKt);
   s.maxSpeedKt = prefs.getInt("maxspd", d.maxSpeedKt);
   s.catMask = prefs.getUChar("cats", d.catMask);
+  s.kindMask = prefs.getUChar("kinds", d.kindMask);
   s.hideNoRoute = prefs.getBool("hidenr", d.hideNoRoute);
+
+  if (prefs.isKey("follow")) s.follow = prefs.getString("follow", d.follow);
 
   s.maxPlanes = prefs.getUChar("maxpl", d.maxPlanes);
   s.secondsPerPlane = prefs.getUChar("secs", d.secondsPerPlane);
@@ -97,7 +105,10 @@ void settingsSave() {
   prefs.putInt("minspd", s.minSpeedKt);
   prefs.putInt("maxspd", s.maxSpeedKt);
   prefs.putUChar("cats", s.catMask);
+  prefs.putUChar("kinds", s.kindMask);
   prefs.putBool("hidenr", s.hideNoRoute);
+
+  prefs.putString("follow", s.follow);
 
   prefs.putUChar("maxpl", s.maxPlanes);
   prefs.putUChar("secs", s.secondsPerPlane);
