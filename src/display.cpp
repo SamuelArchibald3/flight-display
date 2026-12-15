@@ -556,7 +556,7 @@ void drawClock(const struct tm& t, bool offline, int planesFiltered) {
     int tw = tinyW(msg) + 12;
     int x0 = (SCREEN_W - tw) / 2;
     // little plane in front of the message
-    d->fillRect(x0 + 3, 51, 2, 8, P.label);
+    d->drawFastVLine(x0 + 4, 51, 8, P.label);
     d->fillTriangle(x0 + 4, 53, x0, 56, x0 + 8, 56, P.label);
     d->drawFastHLine(x0 + 2, 59, 5, P.label);
     tiny(x0 + 12, 53, msg, P.label);
