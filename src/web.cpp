@@ -79,6 +79,7 @@ static void settingsToJson(JsonObject o) {
   o["showLogos"] = s.showLogos;
   o["animate"] = s.animate;
   o["idleClock"] = s.idleClock;
+  o["layout"] = s.layout;
   o["theme"] = s.theme;
   o["metrics"] = s.metrics;
   o["logoUrl"] = s.logoUrl;
@@ -126,6 +127,7 @@ static void handleSettings() {
   take(in, "showLogos", s.showLogos);
   take(in, "animate", s.animate);
   take(in, "idleClock", s.idleClock);
+  take(in, "layout", s.layout);
   take(in, "theme", s.theme);
   take(in, "metrics", s.metrics);
   take(in, "logoUrl", s.logoUrl);

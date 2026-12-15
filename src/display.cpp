@@ -5,6 +5,7 @@
 
 #include "config.h"
 #include "logos.h"
+#include "metric_line.h"
 #include "settings.h"
 #include "types.h"
 
@@ -43,7 +44,6 @@ struct Palette {
   uint16_t top;      // airline name / flight number
   uint16_t route;    // big airport codes
   uint16_t arrow;
-  uint16_t city;     // city names
   uint16_t type;     // aircraft type
   uint16_t label;    // small labels, registration
   uint16_t value;    // metric values
@@ -58,17 +58,17 @@ static uint16_t C_RED, C_BLACK;
 static void loadPalette(uint8_t theme) {
   switch (theme) {
     case 1:  // amber, like an airport departures board
-      P = {rgb565(255, 170, 0), rgb565(255, 176, 20), rgb565(200, 120, 0), rgb565(190, 120, 0),
+      P = {rgb565(255, 170, 0), rgb565(255, 176, 20), rgb565(200, 120, 0),
            rgb565(230, 150, 0), rgb565(130, 80, 0),   rgb565(255, 170, 0), rgb565(60, 36, 0),
            rgb565(70, 42, 0),   rgb565(255, 176, 20), rgb565(190, 120, 0)};
       break;
     case 2:  // colour
-      P = {rgb565(255, 160, 0),   rgb565(255, 255, 255), rgb565(255, 160, 0), rgb565(90, 180, 255),
+      P = {rgb565(255, 160, 0),   rgb565(255, 255, 255), rgb565(255, 160, 0),
            rgb565(110, 230, 110), rgb565(110, 110, 110), rgb565(220, 220, 220), rgb565(40, 40, 40),
            rgb565(55, 55, 55),    rgb565(255, 255, 255), rgb565(255, 160, 0)};
       break;
     default:  // white, the FlightWall look
-      P = {rgb565(255, 255, 255), rgb565(255, 255, 255), rgb565(150, 150, 150), rgb565(170, 170, 170),
+      P = {rgb565(255, 255, 255), rgb565(255, 255, 255), rgb565(150, 150, 150),
            rgb565(210, 210, 210), rgb565(105, 105, 105), rgb565(255, 255, 255), rgb565(38, 38, 38),
            rgb565(55, 55, 55),    rgb565(255, 255, 255), rgb565(170, 170, 170)};
   }
@@ -233,18 +233,18 @@ void displaySetBrightnessPct(uint8_t pct) {
 // ---------------------------------------------------------------------------
 // Flight frame (128 x 64)
 //
-//   +--------+  Air Canada                         y=0
-//   |  logo  |  YOW ------------> YYZ  (big)       y=10
-//   | 32x32  |  Ottawa > Toronto                   y=28
-//   +--------+  A320neo              C-FGKZ        y=37
-//     AC455
-//   --- . . . ----------------------------------   y=46  (page dots)
-//    ALT FT    SPD KT    VR FPM    DIST KM         y=49  (tiny labels)
-//    23000      410      +1280     6.2NW           y=56
+//   +--------+  Air Canada                         y=1
+//   |  logo  |  YOW ------------> YYZ  (big)       y=14
+//   +--------+
+//     AC455     A320neo              C-FGKZ        y=34
+//   --- . . . ----------------------------------   y=43  (page dots)
+//      ALT       SPD       VR       DST            y=47
+//     23000      410      +1280     6.2NW          y=56
 // ---------------------------------------------------------------------------
 
-static const int COL_X = 37;              // right column x
-static const int COL_W = SCREEN_W - COL_X;   // right column width (91 px)
+static const int COL_X = 38;              // right column x
+static const int COL_END = SCREEN_W - 2;  // the frame's mask sits right at the edge
+static const int COL_W = COL_END - COL_X;
 
 static String fmtInt(long v) { return String(v); }
 
@@ -254,8 +254,18 @@ static String flightNo(const Aircraft& a, const Route& r) {
 }
 
 struct Metric {
-  String label, value;
+  String value;     // detailed layout
+  MetricText text;  // name, plus the value with its unit for the FlightWall layout
 };
+
+// 850, 4.1k, 23k
+static std::string thousands(long v) {
+  char b[12];
+  if (v < 1000) snprintf(b, sizeof(b), "%ld", v);
+  else if (v < 9950) snprintf(b, sizeof(b), "%.1fk", v / 1000.0f);
+  else snprintf(b, sizeof(b), "%ldk", (v + 500) / 1000);
+  return b;
+}
 
 static String fmtMinutes(int m) {
   if (m < 60) return String(m) + "m";
@@ -267,43 +277,44 @@ static String fmtMinutes(int m) {
 static bool metricFor(const String& key, const Aircraft& a, Metric& m) {
   const Settings& s = settings;
   if (key == "alt") {
-    m.label = s.altUnit ? "ALT M" : "ALT FT";
-    m.value = fmtInt(s.altUnit ? lroundf(a.altFt * 0.3048f) : a.altFt);
+    long v = s.altUnit ? lroundf(a.altFt * 0.3048f) : a.altFt;
+    m.value = fmtInt(v);
+    m.text = {"Alt", thousands(v), s.altUnit ? "m" : "ft", ""};
   } else if (key == "spd") {
-    static const char* lbl[] = {"SPD KT", "SPD KMH", "SPD MPH"};
     static const float k[] = {1.0f, 1.852f, 1.15078f};
-    m.label = lbl[s.speedUnit];
     m.value = fmtInt(lroundf(a.speedKt * k[s.speedUnit]));
+    static const char* unit[] = {"kt", "kmh", "mph"};
+    m.text = {"Spd", m.value.c_str(), unit[s.speedUnit], ""};
   } else if (key == "trk") {
-    m.label = "TRACK";
     char b[6];
     snprintf(b, sizeof(b), "%03d", a.trackDeg);
     m.value = a.trackDeg < 0 ? String("--") : String(b);
+    m.text = {"Trk", m.value.c_str(), a.trackDeg < 0 ? "" : "deg", ""};
   } else if (key == "vr") {
     if (s.vrUnit) {
-      m.label = "VR M/S";
       float ms = a.vrFpm * 0.00508f;
       char b[8];
       snprintf(b, sizeof(b), fabsf(ms) < 0.3f ? "0" : "%+.1f", ms);
       m.value = b;
     } else {
-      m.label = "VR FPM";
       long v = lroundf(a.vrFpm / 10.0f) * 10;
       m.value = labs(v) < 64 ? String("0") : String(v > 0 ? "+" : "") + String(v);
     }
+    m.text = {"Vr", m.value.c_str(), s.vrUnit ? "m/s" : "fpm", ""};
   } else if (key == "dist") {
     float v = s.distUnit ? a.distKm * 0.621371f : a.distKm;
-    m.label = s.distUnit ? "DIST MI" : "DIST KM";
-    m.value = (v < 10 ? String(v, 1) : String((int)lroundf(v))) + compassPoint(a.bearingDeg);
+    String num = v < 10 ? String(v, 1) : String((int)lroundf(v));
+    m.value = num + compassPoint(a.bearingDeg);
+    m.text = {"Dst", num.c_str(), s.distUnit ? "mi" : "km", std::string(" ") + compassPoint(a.bearingDeg)};
   } else if (key == "togo") {
-    m.label = s.distUnit ? "TO GO MI" : "TO GO KM";
     m.value = fmtInt(s.distUnit ? lroundf(a.toGoKm * 0.621371f) : a.toGoKm);
+    m.text = {"Left", m.value.c_str(), s.distUnit ? "mi" : "km", ""};
   } else if (key == "eta") {
-    m.label = "LANDS IN";
     m.value = fmtMinutes(a.etaMin);
+    m.text = {"ETA", m.value.c_str(), "", ""};
   } else if (key == "seen") {
-    m.label = "SEEN AGO";
     m.value = fmtMinutes(a.lostMin);
+    m.text = {"Seen", m.value.c_str(), "", " ago"};
   } else {
     return false;
   }
@@ -320,8 +331,7 @@ static uint16_t badgeColour(const String& code) {
   return rgb565(c[0], c[1], c[2]);
 }
 
-static void drawLogo(const Route& r, const Aircraft& a) {
-  const int x = 1, y = 1;
+static void drawLogo(const Route& r, const Aircraft& a, int x, int y) {
   const uint16_t* px =
       settings.showLogos ? logoGet(r.airlineIata, r.airlineIcao, false) : nullptr;
   if (px) {
@@ -350,96 +360,40 @@ static const char* classLabel(AircraftClass c) {
   return c < CLS_COUNT ? names[c] : "Aircraft";
 }
 
-static void drawFlightBody(const Aircraft& a, const Route& r, int index, int total, int more) {
-  const Settings& s = settings;
-
-  // Known route: airline name (or flight number) on top, the other one under
-  // the logo. Unknown route (private planes etc.): what kind of aircraft on
-  // top, callsign big, registration under the logo if it's different.
+static String flightId(const Aircraft& a) {
   String id = a.callsign.length() ? a.callsign : (a.reg.length() ? a.reg : a.hex);
   id.toUpperCase();
-  String top, under;
-  if (r.known) {
-    top = s.showFlightNumber ? flightNo(a, r) : (r.airline.length() ? r.airline : flightNo(a, r));
-    under = s.showFlightNumber ? (r.airlineIata.length() ? r.airlineIata : r.airlineIcao) : flightNo(a, r);
-  } else {
-    top = classLabel((AircraftClass)a.cls);
-    under = a.reg != id ? a.reg : String("");
-  }
+  return id;
+}
 
-  // ---- Left column: logo, and the "other" identifier under it -------------
-  drawLogo(r, a);
-  if (textW(under, 1) <= COL_X - 3) textCenterIn(0, COL_X - 3, 36, under, P.top, 1);
-  else tinyCenterIn(0, COL_X - 3, 37, under, P.top);
+// Airline name or flight number; for an unknown route, the kind of aircraft.
+static String topLine(const Aircraft& a, const Route& r) {
+  if (!r.known) return classLabel((AircraftClass)a.cls);
+  return settings.showFlightNumber || r.airline.isEmpty() ? flightNo(a, r) : r.airline;
+}
 
-  // ---- Right column -------------------------------------------------------
-  text(COL_X, 0, fitText(top, COL_W, 1), P.top);
-
-  if (r.known) {
-    String o = r.originCode, dst = r.destCode;
-    if (textW(o, 2) + textW(dst, 2) + 16 <= COL_W) {
-      int ox = COL_X + textW(o, 2);
-      text(COL_X, 10, o, P.route, 2);
-      textRight(SCREEN_W, 10, dst, P.route, 2);
-      int ax1 = ox + 4, ax2 = SCREEN_W - textW(dst, 2) - 4;
-      hline(ax1, 16, ax2 - ax1 - 3, P.arrow);
-      hline(ax1, 17, ax2 - ax1 - 3, P.arrow);
-      d->fillTriangle(ax2, 16 + gY, ax2 - 4, 12 + gY, ax2 - 4, 21 + gY, P.arrow);
-      d->fillTriangle(ax2, 17 + gY, ax2 - 4, 12 + gY, ax2 - 4, 21 + gY, P.arrow);
-    } else {
-      // ICAO codes (CYOW) don't fit at double size.
-      String line = fitText(o + " > " + dst, COL_W, 1);
-      text(COL_X, 14, line, P.route, 1);
-    }
-    // "Ottawa > Toronto", or "Ottawa>Toronto" if that's what fits, else "to Toronto".
-    String both = r.originCity + " > " + r.destCity, tight = r.originCity + ">" + r.destCity;
-    if (r.originCity.length() && textW(both, 1) <= COL_W) text(COL_X, 28, both, P.city);
-    else if (r.originCity.length() && textW(tight, 1) <= COL_W) text(COL_X, 28, tight, P.city);
-    else if (r.destCity.length()) text(COL_X, 28, fitText("to " + r.destCity, COL_W, 1), P.city);
-  } else {
-    if (textW(id, 2) <= COL_W) text(COL_X, 10, id, P.route, 2);
-    else text(COL_X, 14, fitText(id, COL_W, 1), P.route, 1);
-    text(COL_X, 28, "route unknown", P.label);
-  }
-
+static String typeLine(const Aircraft& a) {
   String tn = typeName(a.type);
-  if (tn.isEmpty()) tn = className((AircraftClass)a.cls);
-  tn = fitText(tn, COL_W, 1);
-  text(COL_X, 37, tn, P.type);
-  if (r.known && a.reg.length() && textW(tn, 1) + 6 + textW(a.reg, 1) <= COL_W)
-    textRight(SCREEN_W, 37, a.reg, P.label);
+  return tn.length() ? tn : String(className((AircraftClass)a.cls));
+}
 
-  // ---- Divider with page dots ---------------------------------------------
-  hline(0, 46, SCREEN_W, P.divider);
-  if (total > 1) {
-    const int dw = 4, gap = 2;
-    int w = total * dw + (total - 1) * gap;
-    int x = (COL_X - 3 - w) / 2;
-    for (int i = 0; i < total; i++) {
-      d->fillRect(x + i * (dw + gap), 45 + gY, dw, 3, i == index ? P.top : P.dotOff);
-    }
-    if (more > 0) {
-      String m = "+" + String(more);
-      d->fillRect(x + w + 2, 45 + gY, tinyW(m) + 2, 3, C_BLACK);
-      tiny(x + w + 3, 43, m, P.label);
-    }
-  }
+// Two pixels thick, at y and y+1, with the tip at x2.
+static void arrow(int x1, int x2, int y, int head) {
+  hline(x1, y, x2 - x1 - 3, P.arrow);
+  hline(x1, y + 1, x2 - x1 - 3, P.arrow);
+  for (int tip = y; tip <= y + 1; tip++)
+    d->fillTriangle(x2, tip + gY, x2 - head, y - head + gY, x2 - head, y + 1 + head + gY, P.arrow);
+}
 
-  if (a.landed) {
-    textCenter(52, "LANDED", P.top);
-    return;
-  }
-
-  // ---- Metrics --------------------------------------------------------------
-  Metric ms[4];
-  int n = 0;
+// The numbers to show (up to 4), in order.
+static int pickMetrics(const Aircraft& a, Metric ms[4]) {
   // The followed flight counts down to landing. With no signal, its altitude
   // and speed are out of date, so leave them out.
-  String keys = s.metrics;
+  String keys = settings.metrics;
   if (a.lostMin) keys = a.etaMin >= 0 ? "seen,togo,eta" : "seen";
   else if (a.etaMin >= 0) keys = "alt,spd,togo,eta";
   keys += ",";
-  int start = 0;
+  int n = 0, start = 0;
   while (n < 4) {
     int comma = keys.indexOf(',', start);
     if (comma < 0) break;
@@ -448,14 +402,117 @@ static void drawFlightBody(const Aircraft& a, const Route& r, int index, int tot
     start = comma + 1;
     if (k.length() && metricFor(k, a, ms[n])) n++;
   }
+  return n;
+}
+
+// Logo with the flight number under it; airline, big route and aircraft type
+// beside it. 41 px tall, y is the top.
+static void drawHeader(const Aircraft& a, const Route& r, int y) {
+  // Known route: airline name (or flight number) on top, the other one under
+  // the logo. Unknown route (private planes etc.): what kind of aircraft on
+  // top, callsign big, registration under the logo if it's different.
+  String id = flightId(a), under;
+  if (!r.known) under = a.reg != id ? a.reg : String("");
+  else if (settings.showFlightNumber) under = r.airlineIata.length() ? r.airlineIata : r.airlineIcao;
+  else under = flightNo(a, r);
+
+  drawLogo(r, a, 2, y);
+  if (textW(under, 1) <= COL_X - 2) textCenterIn(0, COL_X - 2, y + 34, under, P.top, 1);
+  else tinyCenterIn(0, COL_X - 2, y + 35, under, P.top);
+
+  text(COL_X, y + 1, fitText(topLine(a, r), COL_W, 1), P.top);
+  const String &o = r.originCode, &dst = r.destCode;
+  if (r.known && textW(o, 2) + textW(dst, 2) + 16 <= COL_W) {
+    text(COL_X, y + 14, o, P.route, 2);
+    textRight(COL_END, y + 14, dst, P.route, 2);
+    arrow(COL_X + textW(o, 2) + 4, COL_END - textW(dst, 2) - 4, y + 20, 4);
+  } else {
+    // ICAO codes (CYOW) don't fit at double size.
+    String line = r.known ? o + " > " + dst : id;
+    uint8_t size = textW(line, 2) <= COL_W ? 2 : 1;
+    text(COL_X, y + (size == 2 ? 14 : 17), fitText(line, COL_W, size), P.route, size);
+  }
+  text(COL_X, y + 34, fitText(typeLine(a), COL_W, 1), P.type);
+}
+
+static void drawDetailed(const Aircraft& a, const Route& r, int index, int total, int more) {
+  drawHeader(a, r, 0);
+  if (r.known && a.reg.length() && textW(typeLine(a), 1) + 6 + textW(a.reg, 1) <= COL_W)
+    textRight(COL_END, 34, a.reg, P.label);
+
+  // ---- Divider with page dots ---------------------------------------------
+  hline(0, 43, SCREEN_W, P.divider);
+  if (total > 1) {
+    const int dw = 4, gap = 2;
+    int w = total * dw + (total - 1) * gap;
+    int x = (COL_X - 3 - w) / 2;
+    for (int i = 0; i < total; i++) {
+      d->fillRect(x + i * (dw + gap), 42 + gY, dw, 3, i == index ? P.top : P.dotOff);
+    }
+    if (more > 0) {
+      String m = "+" + String(more);
+      d->fillRect(x + w + 2, 42 + gY, tinyW(m) + 2, 3, C_BLACK);
+      tiny(x + w + 3, 41, m, P.label);
+    }
+  }
+
+  if (a.landed) {
+    textCenter(50, "LANDED", P.top);
+    return;
+  }
+
+  // ---- Metrics --------------------------------------------------------------
+  Metric ms[4];
+  int n = pickMetrics(a, ms);
   if (n > 0) {
     int colW = SCREEN_W / n;
     for (int i = 0; i < n; i++) {
       int x0 = i * colW;
-      tinyCenterIn(x0, colW, 49, ms[i].label, P.label);
+      String label = ms[i].text.tag.c_str();
+      label.toUpperCase();
+      textCenterIn(x0, colW, 47, label, P.label);
       String v = fitText(ms[i].value, colW - 1, 1);
       textCenterIn(x0, colW, 56, v, P.value);
     }
+  }
+}
+
+// Like the FlightWall Mini: everything in the 5x7 font, no tiny labels.
+//
+//   +--------+  Air Canada                         y=5
+//   |  logo  |  YOW-YYZ                            y=16
+//   +--------+  A320neo                            y=27
+//   Alt:7.9kft,Spd:298kt                           y=41
+//   Vr:-1280fpm,Dst:25km                           y=53
+static void drawFlightWall(const Aircraft& a, const Route& r) {
+  const int x = 39, w = SCREEN_W - x;
+  drawLogo(r, a, 3, 3);
+  text(x, 5, fitText(topLine(a, r), w, 1), P.top);
+  text(x, 16, fitText(r.known ? r.originCode + "-" + r.destCode : flightId(a), w, 1), P.route);
+  text(x, 27, fitText(typeLine(a), w, 1), P.type);
+  if (a.landed) {
+    textCenter(47, "LANDED", P.top);
+    return;
+  }
+  Metric ms[4];
+  int n = pickMetrics(a, ms);
+  for (int i = 0; i < n; i += 2) {
+    MetricText pair[2] = {ms[i].text, i + 1 < n ? ms[i + 1].text : MetricText()};
+    text(1, n > 2 ? 41 + i * 6 : 47, metricLine(pair, min(2, n - i), 21).c_str(), P.value);
+  }
+}
+
+// The header on its own, centred: no numbers.
+static void drawSimple(const Aircraft& a, const Route& r) {
+  drawHeader(a, r, 11);
+  if (a.landed) textRight(COL_END, 2, "LANDED", P.label);
+}
+
+static void drawFlightBody(const Aircraft& a, const Route& r, int index, int total, int more) {
+  switch (settings.layout) {
+    case 1: return drawFlightWall(a, r);
+    case 2: return drawSimple(a, r);
+    default: drawDetailed(a, r, index, total, more);
   }
 }
 

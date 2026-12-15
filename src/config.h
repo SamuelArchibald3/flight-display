@@ -2,7 +2,7 @@
 
 // Raise this for each release: pushing a new number to GitHub builds and
 // publishes it (.github/workflows/release.yml), and displays can install it.
-#define FIRMWARE_VERSION "2.2"
+#define FIRMWARE_VERSION "2.3"
 #define OTA_REPO "SamuelArchibald3/flight-display"
 
 // ---------------------------------------------------------------------------

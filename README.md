@@ -2,18 +2,17 @@
 
 ESP32-S3 firmware for a 128×64 LED flight display (two Waveshare P2.5 64×64
 HUB75 panels), laid out like a FlightWall. It shows the planes flying over the
-house: airline logo and name, route with city names, flight number, aircraft
+house: airline logo and name, route, flight number, aircraft
 type, and up to four numbers along the bottom. It slides from one plane to the
 next. When nothing is nearby it shows a clock.
 
 ```
  +------+  Air Canada
  | logo |  YOW ----------> YYZ       <- big
- |      |  Ottawa > Toronto
- +------+  A320neo           C-FGKZ
-  AC455
+ +------+
+  AC455    A320neo           C-FGKZ
  -- . . -----------------------------
-  ALT FT   SPD KT   VR FPM   DIST KM
+   ALT      SPD       VR       DST
   23000     412     +1280     6.2NW
 ```
 
@@ -130,7 +129,8 @@ On a phone, "Add to Home Screen" makes it open like an app.
   slider for how far out to look. Filters for altitude, speed, aircraft type
   (airliners, regional & business jets, light aircraft, helicopters, other)
   and **hide flights with unknown routes**.
-- **Display:** theme (white like FlightWall, amber, or colour), airline name
+- **Display:** theme (white like FlightWall, amber, or colour), layout
+  (detailed, FlightWall with every line in the larger font, or simple: no numbers), airline name
   or flight number on top, logos on/off, slide animation, clock when quiet,
   which four numbers go along the bottom, how many planes to cycle and for
   how long, which kinds of flights to show (passenger airlines, cargo,
@@ -260,7 +260,8 @@ Both are free, need no account, and are fine for personal use.
 - `src/web.cpp`: the JSON API behind the web app
 - `src/follow.cpp`, `src/follow_logic.h`: following one flight until it lands
 - `src/flight_kind.h`: tells passenger, cargo, private and military flights apart
-- `test/`: checks for following and kinds of flights, run by GitHub before each release
+- `src/metric_line.h`: fitting two numbers on one line of the FlightWall layout
+- `test/`: checks for following, kinds of flights and fitting numbers, run by GitHub before each release
 - `src/ota.cpp`: Wi-Fi updates from GitHub releases
 - `.github/workflows/release.yml`: builds and publishes new versions
 - `src/settings.cpp`: saving settings to flash
