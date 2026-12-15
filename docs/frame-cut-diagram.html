@@ -1,0 +1,254 @@
+<title>Flight Display Frame</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one shop-drawing column. Drawings first, cut list second, build steps last. */
+:root {
+  --bg: #f6f5f1; --fg: #22262b; --muted: #5d636b; --line: #d5d3cc; --card: #ffffff;
+  --wood: #d9b98c; --wood-edge: #8a6a3e; --acrylic: rgba(60,66,74,.55); --mask: #1b1d20;
+  --panel: #2c3138; --led: #e08a12; --board: #b9b3a6;
+  --f-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --f-body: "Inter", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #16181b; --fg: #e6e4de; --muted: #9ba1a8; --line: #33373c; --card: #1e2125;
+  --wood: #a8875a; --wood-edge: #d9b98c; --acrylic: rgba(150,158,168,.45); --mask: #050607;
+  --panel: #3a4048; --led: #f5a133; --board: #6f6a60; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #16181b; --fg: #e6e4de; --muted: #9ba1a8; --line: #33373c; --card: #1e2125;
+  --wood: #a8875a; --wood-edge: #d9b98c; --acrylic: rgba(150,158,168,.45); --mask: #050607;
+  --panel: #3a4048; --led: #f5a133; --board: #6f6a60; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 860px; margin: 0 auto; padding-block: 40px 64px; display: grid; gap: 40px; }
+h1, h2 { font-family: var(--f-display); font-weight: 700; letter-spacing: .01em; text-wrap: balance; margin: 0; line-height: 1.1; }
+h1 { font-size: 2.6rem; }
+h2 { font-size: 1.6rem; margin-bottom: 12px; }
+h3.sub { font-family: var(--f-display); font-weight: 600; font-size: 1.05rem; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 18px 0 8px; }
+header p { margin: 8px 0 0; color: var(--muted); max-width: 62ch; }
+.spec { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 16px; font-family: var(--f-mono); font-size: 13px; }
+.spec span b { font-weight: 500; color: var(--fg); } .spec span { color: var(--muted); }
+figure { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 16px; overflow-x: auto; }
+figure svg { display: block; width: 100%; height: auto; min-width: 520px; }
+figcaption { margin-top: 10px; font-size: 13.5px; color: var(--muted); max-width: 70ch; }
+svg text { font-family: var(--f-mono); font-size: 11px; fill: currentColor; }
+svg .lbl { font-family: var(--f-body); font-size: 11.5px; }
+svg .dim { stroke: currentColor; stroke-width: 1; fill: none; }
+svg .wood { fill: var(--wood); stroke: var(--wood-edge); stroke-width: 1; }
+svg .board { fill: var(--board); stroke: var(--wood-edge); stroke-width: 1; }
+svg .acr { fill: var(--acrylic); stroke: currentColor; stroke-width: .75; }
+svg .mask { fill: var(--mask); }
+svg .panel { fill: var(--panel); }
+svg .led { fill: var(--led); }
+svg .ledline { stroke: var(--led); stroke-width: 3; }
+svg .seam { stroke: var(--bg); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .callout circle { fill: var(--card); stroke: currentColor; stroke-width: 1; }
+svg .callout text { font-size: 10.5px; text-anchor: middle; font-family: var(--f-mono); }
+svg .leader { stroke: currentColor; stroke-width: .75; }
+svg .brk { stroke: currentColor; stroke-width: 1; stroke-dasharray: 3 3; }
+.key { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 4px 20px; margin: 12px 0 0; padding: 0; list-style: none; font-size: 13.5px; }
+.key li { display: flex; gap: 8px; } .key b { font-family: var(--f-mono); font-weight: 500; min-width: 1.2em; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+table { border-collapse: collapse; width: 100%; min-width: 600px; font-size: 14px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--f-display); font-weight: 600; font-size: 15px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+tr:last-child td { border-bottom: 0; }
+td.mm { font-family: var(--f-mono); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.id { font-family: var(--f-mono); font-weight: 500; }
+.note { border-left: 3px solid var(--led); padding: 10px 14px; background: var(--card); border-radius: 0 6px 6px 0; font-size: 14px; }
+.note b { font-family: var(--f-mono); font-weight: 500; }
+ol, ul { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; max-width: 70ch; }
+.buy { columns: 2 260px; display: block; } .buy li { break-inside: avoid; margin-bottom: 6px; }
+code { font-family: var(--f-mono); font-size: 13px; }
+</style>
+
+<main>
+<header>
+  <h1>Flight Display Frame</h1>
+  <p>A wooden shadow box for two 64×64 P2.5 panels behind a smoked acrylic front. All sizes are in millimetres. It's built from standard 1×3 board, 1/4" and 3/4" square dowel, and a 3 mm back panel.</p>
+  <div class="spec">
+    <span>Outside <b>374 × 214</b></span>
+    <span>Depth <b>67</b></span>
+    <span>Window <b>324 × 164</b></span>
+    <span>Lit area <b>320 × 160</b></span>
+  </div>
+</header>
+
+<section>
+  <h2>Front view</h2>
+  <figure>
+    <svg viewBox="0 0 480 310" role="img" aria-label="Front view: outer frame 374 by 214 mm, window 324 by 164 mm, lit LED area 320 by 160 mm made of two 160 mm panels.">
+      <!-- frame -->
+      <rect class="wood" x="50" y="50" width="374" height="214"/>
+      <!-- lip strips (visible inner border) -->
+      <rect x="69" y="69" width="336" height="176" fill="var(--wood-edge)" opacity=".55"/>
+      <!-- window: acrylic over mask -->
+      <rect class="mask" x="75" y="75" width="324" height="164"/>
+      <!-- lit area -->
+      <rect class="led" x="77" y="77" width="320" height="160" opacity=".85"/>
+      <line class="seam" x1="237" y1="77" x2="237" y2="237"/>
+      <text x="157" y="161" text-anchor="middle" style="fill:var(--mask)">Panel 2</text>
+      <text x="317" y="161" text-anchor="middle" style="fill:var(--mask)">Panel 1 (INPUT)</text>
+
+      <!-- outer width -->
+      <line class="dim" x1="50" y1="30" x2="424" y2="30"/><line class="dim" x1="50" y1="24" x2="50" y2="36"/><line class="dim" x1="424" y1="24" x2="424" y2="36"/>
+      <text x="237" y="24" text-anchor="middle">374</text>
+      <!-- window width -->
+      <line class="dim" x1="75" y1="284" x2="399" y2="284"/><line class="dim" x1="75" y1="278" x2="75" y2="290"/><line class="dim" x1="399" y1="278" x2="399" y2="290"/>
+      <text x="237" y="300" text-anchor="middle">324 window</text>
+      <!-- outer height -->
+      <line class="dim" x1="30" y1="50" x2="30" y2="264"/><line class="dim" x1="24" y1="50" x2="36" y2="50"/><line class="dim" x1="24" y1="264" x2="36" y2="264"/>
+      <text x="22" y="157" text-anchor="middle" transform="rotate(-90 22 157)">214</text>
+      <!-- window height -->
+      <line class="dim" x1="444" y1="75" x2="444" y2="239"/><line class="dim" x1="438" y1="75" x2="450" y2="75"/><line class="dim" x1="438" y1="239" x2="450" y2="239"/>
+      <text x="462" y="157" text-anchor="middle" transform="rotate(-90 462 157)">164 window</text>
+      <!-- rail width -->
+      <text x="59.5" y="282" text-anchor="middle" font-size="10">19</text>
+      <line class="dim" x1="50" y1="268" x2="50" y2="274"/><line class="dim" x1="69" y1="268" x2="69" y2="274"/>
+    </svg>
+    <figcaption>Drawn at 1 unit = 1 mm. The 19 mm rail plus the 6 mm lip strip makes a 25 mm border. The window leaves a 2 mm black margin around the lit area. The dashed line is the seam between the two panels, which sits behind the mask with no visible gap.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>Section through the top rail</h2>
+  <figure>
+    <svg viewBox="0 0 520 330" role="img" aria-label="Side section at 4x scale. From the front: 6 mm lip strip, 3 mm smoked acrylic, 1.5 mm mask, LED panel about 15 mm, panel batten 19 mm, open cavity for the ESP32, and a 3 mm back panel. Rail depth is 64 mm, total 67 mm.">
+      <!-- scale: 4px per mm; front edge x=40; top outer edge y=50 -->
+      <text x="40" y="318" class="lbl">FRONT</text>
+      <text x="308" y="318" class="lbl" text-anchor="end">WALL</text>
+      <!-- top rail 64 x 19 -->
+      <rect class="wood" x="40" y="50" width="256" height="76"/>
+      <!-- back panel 3mm -->
+      <rect class="board" x="296" y="50" width="12" height="240"/>
+      <!-- lip strip 6x6 -->
+      <rect class="wood" x="40" y="126" width="24" height="24"/>
+      <!-- acrylic 3mm -->
+      <rect class="acr" x="64" y="126" width="12" height="164"/>
+      <!-- mask 1.5mm, 7.5mm border then window -->
+      <rect class="mask" x="76" y="126" width="6" height="30"/>
+      <!-- panel ~15mm, top edge 8mm below rail -->
+      <rect class="panel" x="82" y="158" width="60" height="132"/>
+      <line class="ledline" x1="83.5" y1="158" x2="83.5" y2="290"/>
+      <!-- batten 19x19 -->
+      <rect class="wood" x="142" y="190" width="76" height="76"/>
+      <!-- screw through batten into panel post -->
+      <line stroke="currentColor" stroke-width="2.5" x1="200" y1="228" x2="128" y2="228"/>
+      <!-- esp32 on back panel -->
+      <rect class="board" x="284" y="200" width="12" height="80" style="fill:var(--panel)"/>
+      <!-- break line -->
+      <line class="brk" x1="34" y1="296" x2="314" y2="296"/>
+
+      <!-- depth dims on top -->
+      <line class="dim" x1="40" y1="30" x2="296" y2="30"/><line class="dim" x1="40" y1="24" x2="40" y2="36"/><line class="dim" x1="296" y1="24" x2="296" y2="36"/>
+      <text x="168" y="24" text-anchor="middle">64 rail (1×3 board)</text>
+      <line class="dim" x1="308" y1="24" x2="308" y2="36"/><line class="dim" x1="296" y1="30" x2="308" y2="30"/>
+      <text x="318" y="24">+3 = 67</text>
+      <!-- stack dims -->
+      <line class="dim" x1="40" y1="306" x2="82" y2="306"/><line class="dim" x1="40" y1="301" x2="40" y2="311"/><line class="dim" x1="82" y1="301" x2="82" y2="311"/>
+      <text x="61" y="324" text-anchor="middle">10.5</text>
+      <line class="dim" x1="82" y1="306" x2="142" y2="306"/><line class="dim" x1="142" y1="301" x2="142" y2="311"/>
+      <text x="112" y="324" text-anchor="middle">P ≈ 15</text>
+
+      <!-- callouts -->
+      <g class="callout">
+        <line class="leader" x1="230" y1="88" x2="350" y2="70"/><circle cx="362" cy="70" r="9"/><text x="362" y="74">A</text>
+        <line class="leader" x1="52" y1="138" x2="350" y2="108"/><circle cx="362" cy="108" r="9"/><text x="362" y="112">C</text>
+        <line class="leader" x1="70" y1="170" x2="350" y2="146"/><circle cx="362" cy="146" r="9"/><text x="362" y="150">E</text>
+        <line class="leader" x1="79" y1="140" x2="350" y2="127"/><circle cx="380" cy="127" r="9"/><text x="380" y="131">F</text>
+        <line class="leader" x1="112" y1="270" x2="350" y2="270"/><circle cx="362" cy="270" r="9"/><text x="362" y="274">P</text>
+        <line class="leader" x1="190" y1="200" x2="350" y2="190"/><circle cx="362" cy="190" r="9"/><text x="362" y="194">G</text>
+        <line class="leader" x1="290" y1="240" x2="350" y2="230"/><circle cx="362" cy="230" r="9"/><text x="362" y="234">S</text>
+        <line class="leader" x1="302" y1="90" x2="350" y2="90"/><circle cx="380" cy="90" r="9"/><text x="380" y="94">H</text>
+      </g>
+      <text x="396" y="74" class="lbl">rail</text>
+      <text x="396" y="94" class="lbl">back panel</text>
+      <text x="396" y="112" class="lbl">lip strip</text>
+      <text x="396" y="131" class="lbl">mask</text>
+      <text x="396" y="150" class="lbl">smoked acrylic</text>
+      <text x="396" y="194" class="lbl">panel batten</text>
+      <text x="396" y="234" class="lbl">ESP32-S3</text>
+      <text x="396" y="274" class="lbl">LED panel</text>
+    </svg>
+    <figcaption>Drawn at 4× scale, cut through the top rail. The acrylic and mask are sandwiched between the lip strip and the LED face. The panels are screwed to two battens, so tightening them holds the whole front stack in place. That leaves about 38 mm behind the panels for the ESP32, the jumpers and the power wiring.</figcaption>
+  </figure>
+  <div class="note" style="margin-top:16px">Measure your panel depth <b>P</b> first, from the LED face to the tip of the mounting posts on the back. The battens' front face goes <b>10.5 + P</b> mm back from the front edge of the frame. With <b>P</b> = 15 that's 25.5 mm.</div>
+</section>
+
+<section>
+  <h2>Cut list</h2>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Part</th><th>What</th><th>Material</th><th>Qty</th><th>Size (mm)</th></tr></thead>
+    <tbody>
+      <tr><td class="id">A</td><td>Top and bottom rails</td><td>1×3 board (19 × 64)</td><td>2</td><td class="mm">374 long</td></tr>
+      <tr><td class="id">B</td><td>Side rails, fit between A</td><td>1×3 board (19 × 64)</td><td>2</td><td class="mm">176 long</td></tr>
+      <tr><td class="id">C</td><td>Lip strips, long</td><td>1/4" (6 × 6) square basswood strip</td><td>2</td><td class="mm">336 long</td></tr>
+      <tr><td class="id">D</td><td>Lip strips, short, fit between C</td><td>1/4" (6 × 6) square basswood strip</td><td>2</td><td class="mm">164 long</td></tr>
+      <tr><td class="id">E</td><td>Front</td><td>3 mm smoked grey acrylic</td><td>1</td><td class="mm">335 × 175</td></tr>
+      <tr><td class="id">F</td><td>Mask</td><td>Black matboard, about 1.5 mm</td><td>1</td><td class="mm">335 × 175, centred<br>window 320 × 160</td></tr>
+      <tr><td class="id">G</td><td>Panel battens</td><td>1×2 board (19 × 38), 19 mm edge front-to-back</td><td>2</td><td class="mm">336 long (snug fit)</td></tr>
+      <tr><td class="id">H</td><td>Back panel</td><td>3 mm hardboard or plywood</td><td>1</td><td class="mm">374 × 214</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p style="color:var(--muted);font-size:13.5px;margin:10px 0 0;max-width:70ch">These sizes are for butt joints. For mitred corners, cut all four rails at 45°: two at 374 and two at 214, measured on the long edge. The acrylic and mask are 1 mm under the 336 × 176 opening so they drop in without binding. The mask window leaves a 7.5 mm border on every side.</p>
+</section>
+
+<section>
+  <h2>What to buy</h2>
+  <h3 class="sub">Lumber aisle</h3>
+  <ul class="buy">
+    <li>1×3 board, 6 ft. You need 1110 mm with saw cuts. A 4 ft board works if both ends are clean. Pick the straightest one on the rack.</li>
+    <li>1×2 select pine board, for the battens. You need 672 mm.</li>
+    <li>1/8" (3 mm) hardboard, 2 × 2 ft.</li>
+  </ul>
+  <h3 class="sub">Hardware and paint</h3>
+  <ul class="buy">
+    <li>Wood glue.</li>
+    <li>8 × #8 × 1½" wood screws, two per corner.</li>
+    <li>4 × #6 × 1¼" wood screws, to fix the battens through the side rails.</li>
+    <li>8 × M3 × 25 mm pan-head screws and 8 washers, for panel to batten. They pass through the 19 mm batten into the panel's posts. Check your posts' thread first.</li>
+    <li>6 × #4 × 5/8" screws for the back panel.</li>
+    <li>Sawtooth hanger and 4 felt bumpers for the bottom corners.</li>
+    <li>Small zip ties and a few stick-on zip-tie mounts.</li>
+    <li>120 and 220 grit sandpaper, stain or paint for the outside, and matte black spray paint for the inside.</li>
+  </ul>
+  <h3 class="sub">Craft store or online</h3>
+  <ul class="buy">
+    <li>3 mm transparent grey acrylic. COHn Acrylics' 1/8" Clear Colour Acrylic in Grey, 12 × 19" sheet (about $17 CAD), fits. You cut it to 335 × 175 yourself.</li>
+    <li>One black-core matboard sheet, 11 × 14" or bigger.</li>
+    <li>1/4" square basswood strip for the lip strips, about 1000 mm. Home Depot Canada doesn't list square dowel online. It's really 6.35 mm, which still leaves a black margin around the LEDs.</li>
+  </ul>
+  <p style="color:var(--muted);font-size:13.5px;margin:10px 0 0;max-width:70ch">No extra electrical parts are needed. The brick's cord passes through a hole in the back panel and plugs into the screw-terminal adapter you already have, inside the frame. A panel-mount DC jack and an inline switch are optional upgrades, and both need extra wiring.</p>
+</section>
+
+<section>
+  <h2>Tools</h2>
+  <ul class="buy">
+    <li>Tape measure, steel ruler, pencil and a square (speed or combination).</li>
+    <li>Hand saw and miter box, for square cuts. A power miter saw is faster if you can borrow one.</li>
+    <li>Drill/driver with bits: 3 mm and 2 mm pilot bits, 3.5 mm for the M3 holes, a countersink, and 12 mm (or a step bit) for the cord hole and vents.</li>
+    <li>2 to 4 corner clamps, or a strap clamp.</li>
+    <li>Utility knife and a metal straightedge, to cut the mask window.</li>
+    <li>Screwdrivers, including a small Phillips for the M3 screws.</li>
+    <li>Sanding block, rags or a brush for the stain, and safety glasses.</li>
+    <li>Acrylic scoring knife, to cut the sheet to size. Optional: a hot glue gun to lock the jumpers.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Build order</h2>
+  <ol>
+    <li>Measure <b>P</b> on a panel and work out the batten position, 10.5 + P from the front.</li>
+    <li>Cut A and B. Glue and screw them into a box, drilling pilot holes so the ends don't split. Check it's square: both diagonals should measure <code>431</code> mm.</li>
+    <li>Glue lip strips C and D inside the box, flush with the front edge.</li>
+    <li>Sand and stain the outside. Paint the inside faces and the lip strips matte black, so no wood shows through the acrylic.</li>
+    <li>Screw both panels to the two battens G, butted tight at the seam. Do this before they go in the frame.</li>
+    <li>Lay the frame face down. Drop in the acrylic (peel its film first), then the mask, then the panel-and-batten assembly. Screw through the side rails into the batten ends.</li>
+    <li>Drill the back panel H: a 12 mm hole near the bottom for the brick's cord, and a row of 8 mm vent holes along the top. Pass the cord through, add a zip tie inside as strain relief, and plug it into the screw-terminal adapter. Fix the ESP32 between the battens' positions.</li>
+    <li>Wire it, test it with the back off, then screw the back on and add the hanger.</li>
+  </ol>
+</section>
+</main>

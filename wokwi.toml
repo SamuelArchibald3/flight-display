@@ -1,0 +1,11 @@
+# Wokwi simulator config. Build the "esp32s3-sim" environment first, then
+# press F1 -> "Wokwi: Start Simulator" in VS Code.
+[wokwi]
+version = 1
+firmware = '.pio/build/esp32s3-sim/firmware.bin'
+elf = '.pio/build/esp32s3-sim/firmware.elf'
+
+# Settings page: while the simulator runs, open http://localhost:8180
+[[net.forward]]
+from = "localhost:8180"
+to = "target:80"
