@@ -315,10 +315,11 @@ nav svg{width:23px;height:23px}
       <input type="range" id="brightNightPct" min="1" max="100" step="1"></div>
   </div>
 
-  <h2>Night</h2>
+  <h2>On and off</h2>
   <div class="card">
-    <div class="row"><span class="lbl">From</span><select id="nightStartHour"></select></div>
-    <div class="row"><span class="lbl">Until</span><select id="nightEndHour"></select></div>
+    <div class="row"><label for="screenOn">Display on<small>Off: the screen goes dark and it stops looking for planes. Turn it back on here, or unplug it and plug it back in.</small></label><label class="sw"><input type="checkbox" id="screenOn"><span></span></label></div>
+    <div class="row"><span class="lbl">Night starts</span><select id="nightStartHour"></select></div>
+    <div class="row"><span class="lbl">Night ends</span><select id="nightEndHour"></select></div>
     <div class="row"><span class="lbl">At night</span><div class="seg" id="nightMode"><button data-v="0">Dim</button><button data-v="1">Screen off</button></div></div>
   </div>
 
@@ -490,8 +491,8 @@ function renderPlanes() {
   if (!planes.length) {
     const f = state.filteredOut;
     box.innerHTML = `<div class="empty"><svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>
-      <div>No planes within ${(+S.radiusKm).toFixed(S.radiusKm % 1 ? 1 : 0)} km right now.</div>
-      ${f ? `<div class="hint">${f} more nearby are hidden by your filters.</div>` : ""}</div>`;
+      <div>${S.screenOn ? `No planes within ${(+S.radiusKm).toFixed(S.radiusKm % 1 ? 1 : 0)} km right now.` : "The display is off. Turn it on in Settings."}</div>
+      ${f && S.screenOn ? `<div class="hint">${f} more nearby are hidden by your filters.</div>` : ""}</div>`;
     return;
   }
   box.innerHTML = planes.map(planeCard).join("");
@@ -683,7 +684,7 @@ function buildStatic() {
   }
 
   // switches
-  for (const id of ["hideNoRoute", "showLogos", "animate", "idleClock", "clock24h"])
+  for (const id of ["hideNoRoute", "showLogos", "animate", "idleClock", "clock24h", "screenOn"])
     $("#" + id).onchange = e => set(id, e.target.checked);
 
   // segmented + theme buttons
@@ -732,7 +733,7 @@ function fillControls() {
   for (const id of ["radiusKm", "maxPlanes", "secondsPerPlane", "brightDayPct", "brightNightPct"]) {
     const el = $("#" + id); if (document.activeElement !== el) { el.value = S[id]; el.oninput(); }
   }
-  for (const id of ["hideNoRoute", "showLogos", "animate", "idleClock", "clock24h"]) $("#" + id).checked = !!S[id];
+  for (const id of ["hideNoRoute", "showLogos", "animate", "idleClock", "clock24h", "screenOn"]) $("#" + id).checked = !!S[id];
   for (const id of ["showFlightNumber", "altUnit", "speedUnit", "vrUnit", "distUnit", "nightMode", "theme"])
     $$("#" + id + " button").forEach(b => b.classList.toggle("on", String(S[id]) === b.dataset.v));
   $$("#kinds button").forEach(b => b.classList.toggle("on", !!(S.kindMask & (1 << +b.dataset.bit))));
@@ -985,11 +986,12 @@ async function refresh() {
     if (!Object.keys(pending).length) S = state.settings;
     if (firstLoad) { fillControls(); firstLoad = false; }
     const n = state.planes.length;
-    if (state.sleeping) setStatus("sleep", "Sleeping");
+    if (!S.screenOn) setStatus("sleep", "Off");
+    else if (state.sleeping) setStatus("sleep", "Sleeping");
     else if (state.device.fetchFails >= 3) setStatus("bad", "Offline");
     else setStatus("ok", n ? `${n} overhead` : "Quiet skies");
     $("#led").classList.toggle("dim", state.sleeping);
-    $("#ledcap").textContent = state.sleeping ? "screen off (night)" : "live";
+    $("#ledcap").textContent = !S.screenOn ? "turned off in Settings" : state.sleeping ? "screen off (night)" : "live";
     renderFollow(); renderPlanes(); renderLiveMap(); renderPrefetch();
     if (tab === "live" && Date.now() - recentAt > 15000) loadRecent();
     if (tab === "device") renderInfo();

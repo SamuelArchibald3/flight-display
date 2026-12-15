@@ -136,8 +136,9 @@ On a phone, "Add to Home Screen" makes it open like an app.
   or flight number on top, logos on/off, slide animation, clock when quiet,
   which four numbers go along the bottom, how many planes to cycle and for
   how long, and units. Also the airline logo manager (below).
-- **Settings:** day and night brightness, night hours, and whether night
-  dims or turns the screen off. Time zone, 24-hour clock, device info,
+- **Settings:** turn the display off and on (off also stops it looking for
+  planes; plugging it in always turns it on), day and night brightness, night
+  hours, and whether night dims or turns the screen off. Time zone, 24-hour clock, device info,
   restart and Change Wi-Fi.
 
 Changes save as soon as you make them. Keep daytime brightness at **60% or

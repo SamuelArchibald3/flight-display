@@ -25,7 +25,7 @@ SETTINGS = {
     "animate": True, "idleClock": True, "theme": 0, "metrics": "alt,spd,vr,dist",
     "logoUrl": "", "altUnit": 0, "speedUnit": 0,
     "vrUnit": 0, "distUnit": 0, "brightDayPct": 50, "brightNightPct": 10,
-    "nightStartHour": 22, "nightEndHour": 7, "nightMode": 0,
+    "nightStartHour": 22, "nightEndHour": 7, "nightMode": 0, "screenOn": True,
     "tz": "EST5EDT,M3.2.0,M11.1.0", "clock24h": False,
 }
 
@@ -125,7 +125,7 @@ def follow():
 
 def state():
     planes = []
-    for p in PLANES:
+    for p in PLANES if SETTINGS["screenOn"] else []:
         q = dict(p)
         q["d"] = max(0.3, p["d"] + math.sin(time.time() / 7 + p["b"]) * 0.6)
         lat = SETTINGS["lat"] + q["d"] / 111 * math.cos(math.radians(p["b"]))
@@ -145,7 +145,7 @@ def state():
                    "fetchFails": 0, "freeHeap": 142000, "freePsram": 7900000, "fsUsedKb": 24, "fsTotalKb": 1408,
                    "localTime": time.strftime("%Y-%m-%d %H:%M")},
         "showing": planes[0]["hex"] if planes else "",
-        "sleeping": False, "filteredOut": 1, "logoDownload": prefetch_status(), "pinned": PIN.get("hex", "") if PIN.get("until", 0) > time.time() else "",
+        "sleeping": not SETTINGS["screenOn"], "filteredOut": 1, "logoDownload": prefetch_status(), "pinned": PIN.get("hex", "") if PIN.get("until", 0) > time.time() else "",
         "settings": SETTINGS, "planes": planes, "follow": follow(),
     }
 

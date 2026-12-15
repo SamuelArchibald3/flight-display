@@ -56,7 +56,12 @@ static void render(bool force);
 static void applyBrightness() {
   struct tm t;
   bool night = getLocalTime(&t, 0) && isNight(t.tm_hour);
-  bool sleep = night && settings.nightMode == 1;
+  bool sleep = !settings.screenOn || (night && settings.nightMode == 1);
+  if (!settings.screenOn) {  // these would be out of date once it's back on
+    gPlanes.clear();
+    showIdx.clear();
+    gFetchFails = 0;
+  }
   if (sleep != gSleeping) {
     gSleeping = sleep;
     if (sleep) {
@@ -232,7 +237,7 @@ void loop() {
 
   int count = min((int)showIdx.size(), (int)settings.maxPlanes);
 
-  if (refresh || now - lastPoll >= POLL_INTERVAL_MS) {
+  if (settings.screenOn && (refresh || now - lastPoll >= POLL_INTERVAL_MS)) {
     lastPoll = now;
     poll();
     // Keep showing the same plane across polls instead of jumping back to

@@ -93,6 +93,7 @@ static void settingsToJson(JsonObject o) {
   o["nightStartHour"] = s.nightStartHour;
   o["nightEndHour"] = s.nightEndHour;
   o["nightMode"] = s.nightMode;
+  o["screenOn"] = s.screenOn;
   o["tz"] = s.tz;
   o["clock24h"] = s.clock24h;
 }
@@ -140,6 +141,7 @@ static void handleSettings() {
   take(in, "nightStartHour", s.nightStartHour);
   take(in, "nightEndHour", s.nightEndHour);
   take(in, "nightMode", s.nightMode);
+  take(in, "screenOn", s.screenOn);
   take(in, "tz", s.tz);
   take(in, "clock24h", s.clock24h);
 

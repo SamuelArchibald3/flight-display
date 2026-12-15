@@ -59,6 +59,9 @@ struct Settings {
   uint8_t brightNightPct = 10;
   uint8_t nightStartHour = 22;  // night from 22:00...
   uint8_t nightEndHour = 7;     // ...until 07:00
+  // Off: dark, and not asking for planes. Never saved, so unplugging the display
+  // and plugging it back in always turns it on.
+  bool screenOn = true;
   uint8_t nightMode = 0;        // 0 dim to night brightness, 1 screen off
 
   // ---- Clock ----------------------------------------------------------------
