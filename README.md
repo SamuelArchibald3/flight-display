@@ -129,13 +129,14 @@ On a phone, "Add to Home Screen" makes it open like an app.
   that flight on the display wherever it is, with a countdown to landing.
   See [Following a flight](#following-a-flight).
 - **Area:** drag the pin (or tap the map) to set the house, and the radius
-  slider for how far out to look. Filters for altitude, speed and
+  slider for how far out to look. Filters for altitude and
   what to show (passenger airlines, cargo, private and business jets, light
   aircraft, helicopters, military), and **hide flights with unknown routes**.
 - **Display:** theme (white like FlightWall, amber, or colour), airline name
-  or flight number on top, logos on/off, slide animation, clock when quiet,
-  which four numbers go along the bottom, how many planes to cycle and for
-  how long, and units. Also the airline logo manager (below).
+  or flight number on top, slide animation,
+  which four numbers go along the bottom (track is the direction it travels,
+  heading is where the nose points), how many planes to cycle and for how
+  long, and units. Also the airline logo manager (below).
 - **Settings:** turn the display off and on (off also stops it looking for
   planes; plugging it in always turns it on), day and night brightness, night
   hours, and whether night dims or turns the screen off. Time zone, 24-hour clock, device info,

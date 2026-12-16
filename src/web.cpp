@@ -69,8 +69,6 @@ static void settingsToJson(JsonObject o) {
   o["radiusKm"] = s.radiusKm;
   o["minAltFt"] = s.minAltFt;
   o["maxAltFt"] = s.maxAltFt;
-  o["minSpeedKt"] = s.minSpeedKt;
-  o["maxSpeedKt"] = s.maxSpeedKt;
   o["kindMask"] = s.kindMask;
   o["hideNoRoute"] = s.hideNoRoute;
   o["follow"] = s.follow;
@@ -78,9 +76,7 @@ static void settingsToJson(JsonObject o) {
   o["maxPlanes"] = s.maxPlanes;
   o["secondsPerPlane"] = s.secondsPerPlane;
   o["showFlightNumber"] = s.showFlightNumber;
-  o["showLogos"] = s.showLogos;
   o["animate"] = s.animate;
-  o["idleClock"] = s.idleClock;
   o["theme"] = s.theme;
   o["metrics"] = s.metrics;
   o["logoUrl"] = s.logoUrl;
@@ -117,8 +113,6 @@ static void handleSettings() {
   take(in, "radiusKm", s.radiusKm);
   take(in, "minAltFt", s.minAltFt);
   take(in, "maxAltFt", s.maxAltFt);
-  take(in, "minSpeedKt", s.minSpeedKt);
-  take(in, "maxSpeedKt", s.maxSpeedKt);
   take(in, "kindMask", s.kindMask);
   take(in, "hideNoRoute", s.hideNoRoute);
   take(in, "follow", s.follow);
@@ -126,9 +120,7 @@ static void handleSettings() {
   take(in, "maxPlanes", s.maxPlanes);
   take(in, "secondsPerPlane", s.secondsPerPlane);
   take(in, "showFlightNumber", s.showFlightNumber);
-  take(in, "showLogos", s.showLogos);
   take(in, "animate", s.animate);
-  take(in, "idleClock", s.idleClock);
   take(in, "theme", s.theme);
   take(in, "metrics", s.metrics);
   take(in, "logoUrl", s.logoUrl);

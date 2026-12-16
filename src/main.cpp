@@ -165,12 +165,7 @@ static void render(bool force) {
 
   gShowingHex = "";
   struct tm t;
-  if (!settings.idleClock) {
-    if (force || lastMinuteDrawn != -2) {
-      drawBlank();
-      lastMinuteDrawn = -2;
-    }
-  } else if (getLocalTime(&t, 0)) {
+  if (getLocalTime(&t, 0)) {
     if (force || t.tm_min != lastMinuteDrawn) {
       drawClock(t, gFetchFails >= MAX_FAILS_BEFORE_OFFLINE, gFilteredOut);
       lastMinuteDrawn = t.tm_min;

@@ -18,6 +18,7 @@ struct Aircraft {
   int speedKt = 0;
   int vrFpm = 0;       // vertical rate, ft/min (+ climbing)
   int trackDeg = -1;   // direction of travel, -1 if unknown
+  int headingDeg = -1; // where the nose points (wind makes it differ), -1 if unknown
   float lat = 0, lon = 0;
   float distKm = 0;
   float bearingDeg = 0;  // direction from home to the plane

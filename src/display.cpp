@@ -263,10 +263,12 @@ static bool metricFor(const String& key, const Aircraft& a, Metric& m) {
     static const float k[] = {1.0f, 1.852f, 1.15078f};
     static const char* unit[] = {"kt", "kmh", "mph"};
     m = {"SPD", fmtInt(lroundf(a.speedKt * k[s.speedUnit])), unit[s.speedUnit], ""};
-  } else if (key == "trk") {
+  } else if (key == "trk" || key == "hdg") {
+    bool trk = key == "trk";
+    int deg = trk ? a.trackDeg : a.headingDeg;
     char b[6];
-    snprintf(b, sizeof(b), "%03d", a.trackDeg);
-    m = {"TRK", a.trackDeg < 0 ? "--" : b, a.trackDeg < 0 ? "" : "deg", ""};
+    snprintf(b, sizeof(b), "%03d", deg);
+    m = {trk ? "TRK" : "HDG", deg < 0 ? "--" : b, deg < 0 ? "" : "deg", ""};
   } else if (key == "vr") {
     m = {"VR", "", s.vrUnit ? "m/s" : "fpm", ""};
     if (s.vrUnit) {
@@ -304,8 +306,7 @@ static uint16_t badgeColour(const String& code) {
 }
 
 static void drawLogo(const Route& r, const Aircraft& a, int x, int y) {
-  const uint16_t* px =
-      settings.showLogos ? logoGet(r.airlineIata, r.airlineIcao, false) : nullptr;
+  const uint16_t* px = logoGet(r.airlineIata, r.airlineIcao, false);
   if (px) {
     d->drawRGBBitmap(x, y + gY, px, LOGO_SIZE, LOGO_SIZE);
     return;
@@ -489,7 +490,7 @@ void drawFlight(const Aircraft& a, const Route& r, int index, int total, int mor
   loadPalette(settings.theme);
   // Fetch the logo now (may take a second the first time) so the animation
   // below doesn't stall halfway.
-  if (settings.showLogos) logoGet(r.airlineIata, r.airlineIcao, true);
+  logoGet(r.airlineIata, r.airlineIcao, true);
 
   bool slide = settings.animate && lastWasFlight && lastA.hex != a.hex;
   if (slide) {

@@ -14,8 +14,6 @@ void settingsSanitize(Settings& s) {
   s.radiusKm = constrain(s.radiusKm, 1.0f, 100.0f);
   s.minAltFt = constrain(s.minAltFt, 0, 60000);
   s.maxAltFt = constrain(s.maxAltFt, 0, 60000);
-  s.minSpeedKt = constrain(s.minSpeedKt, 0, 1000);
-  s.maxSpeedKt = constrain(s.maxSpeedKt, 0, 1000);
   s.kindMask &= 0x3F;
   s.recentMin = constrain(s.recentMin, (uint16_t)15, (uint16_t)720);
   s.maxPlanes = constrain(s.maxPlanes, (uint8_t)1, (uint8_t)5);
@@ -57,8 +55,6 @@ void settingsLoad() {
   s.radiusKm = prefs.getFloat("radius", d.radiusKm);
   s.minAltFt = prefs.getInt("minalt", d.minAltFt);
   s.maxAltFt = prefs.getInt("maxalt", d.maxAltFt);
-  s.minSpeedKt = prefs.getInt("minspd", d.minSpeedKt);
-  s.maxSpeedKt = prefs.getInt("maxspd", d.maxSpeedKt);
   s.kindMask = prefs.getUChar("kinds", d.kindMask);
   if (prefs.isKey("cats")) s.kindMask = mergeOldFilters(prefs.getUChar("cats", 0x1F), s.kindMask);
   s.hideNoRoute = prefs.getBool("hidenr", d.hideNoRoute);
@@ -69,9 +65,7 @@ void settingsLoad() {
   s.maxPlanes = prefs.getUChar("maxpl", d.maxPlanes);
   s.secondsPerPlane = prefs.getUChar("secs", d.secondsPerPlane);
   s.showFlightNumber = prefs.getBool("fltno", d.showFlightNumber);
-  s.showLogos = prefs.getBool("logos", d.showLogos);
   s.animate = prefs.getBool("anim", d.animate);
-  s.idleClock = prefs.getBool("idleclk", d.idleClock);
   s.theme = prefs.getUChar("theme", d.theme);
   s.metrics = prefs.getString("metrics", d.metrics);
   s.logoUrl = prefs.getString("logourl", d.logoUrl);
@@ -105,8 +99,6 @@ void settingsSave() {
   prefs.putFloat("radius", s.radiusKm);
   prefs.putInt("minalt", s.minAltFt);
   prefs.putInt("maxalt", s.maxAltFt);
-  prefs.putInt("minspd", s.minSpeedKt);
-  prefs.putInt("maxspd", s.maxSpeedKt);
   prefs.putUChar("kinds", s.kindMask);
   if (prefs.isKey("cats")) prefs.remove("cats");  // merged into "kinds" when loaded
   prefs.putBool("hidenr", s.hideNoRoute);
@@ -117,9 +109,7 @@ void settingsSave() {
   prefs.putUChar("maxpl", s.maxPlanes);
   prefs.putUChar("secs", s.secondsPerPlane);
   prefs.putBool("fltno", s.showFlightNumber);
-  prefs.putBool("logos", s.showLogos);
   prefs.putBool("anim", s.animate);
-  prefs.putBool("idleclk", s.idleClock);
   prefs.putUChar("theme", s.theme);
   prefs.putString("metrics", s.metrics);
   prefs.putString("logourl", s.logoUrl);

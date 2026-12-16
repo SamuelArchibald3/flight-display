@@ -21,8 +21,6 @@ struct Settings {
   // ---- Filters ------------------------------------------------------------
   int minAltFt = 0;       // ignore planes below this (e.g. helicopters)
   int maxAltFt = 45000;   // ignore planes above this
-  int minSpeedKt = 0;
-  int maxSpeedKt = 1000;
   uint8_t kindMask = 0x3F;   // which FlightKind bits to show (all by default)
   bool hideNoRoute = false;  // skip planes whose route can't be found
 
@@ -37,9 +35,7 @@ struct Settings {
   uint8_t maxPlanes = 3;         // cycle through the closest N planes (1-5)
   uint8_t secondsPerPlane = 6;   // how long each plane stays on screen
   bool showFlightNumber = false; // top line: flight number instead of airline name
-  bool showLogos = true;         // airline logo on the left
   bool animate = true;           // slide between planes
-  bool idleClock = true;         // clock when the sky is quiet (else blank)
   uint8_t theme = 0;             // 0 white (FlightWall look), 1 amber, 2 colour
   // Up to 4 metrics along the bottom, comma separated, in order.
   // Any of: alt, spd, trk, vr, dist

@@ -207,8 +207,9 @@ static bool parseAircraft(JsonObject ac, Aircraft& a) {
                       a.cls == CLS_HELI, a.cls == CLS_LIGHT);
   if (ac["baro_rate"].is<int>()) a.vrFpm = ac["baro_rate"].as<int>();
   else if (ac["geom_rate"].is<int>()) a.vrFpm = ac["geom_rate"].as<int>();
+  if (ac["true_heading"].is<float>()) a.headingDeg = (int)lroundf(ac["true_heading"].as<float>()) % 360;
   if (ac["track"].is<float>()) a.trackDeg = (int)lroundf(ac["track"].as<float>()) % 360;
-  else if (ac["true_heading"].is<float>()) a.trackDeg = (int)lroundf(ac["true_heading"].as<float>()) % 360;
+  else a.trackDeg = a.headingDeg;
   return true;
 }
 
@@ -231,7 +232,6 @@ bool fetchNearby(std::vector<Aircraft>& out, int* filteredOut) {
     if (!parseAircraft(ac, a) || a.onGround || a.distKm > settings.radiusKm) continue;
     // From here on, a skipped plane is in the area but filtered out.
     if (a.altFt < settings.minAltFt || a.altFt > settings.maxAltFt ||
-        a.speedKt < settings.minSpeedKt || a.speedKt > settings.maxSpeedKt ||
         !(settings.kindMask & (1 << a.kind))) {
       rejected++;
       continue;
