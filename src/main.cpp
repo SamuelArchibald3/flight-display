@@ -273,6 +273,8 @@ void loop() {
     render(false);  // clock: only redraws when the minute changes
   }
 
+  if (!gSleeping) displayTick();
+
   if (now - lastBrightnessCheck >= BRIGHTNESS_CHECK_MS) {
     lastBrightnessCheck = now;
     applyBrightness();

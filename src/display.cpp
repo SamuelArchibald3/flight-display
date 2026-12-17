@@ -388,11 +388,33 @@ static bool beside(const String& left, int y, const String& s, uint16_t c) {
   return true;
 }
 
+// A top line too long to fit scrolls by: topScroll pixels so far.
+static int topScroll = 0;
+static uint32_t topNextMs = 0;
+static const int TOP_GAP = 24;  // between the end of the name and its next pass
+
+static void drawTopLine(const String& top) {
+  const int w = textW(top, 1);
+  if (w <= COL_W || gY != 0) {  // mid-slide: just cut it off
+    text(COL_X, 0, fitText(top, COL_W, 1), P.top);
+    return;
+  }
+  // GFX can't clip, so keep the logo's part of these rows and put it back.
+  static uint16_t keep[COL_X * 8];
+  uint16_t* buf = fb->getBuffer();
+  for (int y = 0; y < 8; y++) memcpy(keep + y * COL_X, buf + y * SCREEN_W, COL_X * 2);
+  d->fillRect(COL_X, 0, SCREEN_W - COL_X, 8, C_BLACK);
+  text(COL_X - topScroll, 0, top, P.top);
+  text(COL_X - topScroll + w + TOP_GAP, 0, top, P.top);
+  for (int y = 0; y < 8; y++) memcpy(buf + y * SCREEN_W, keep + y * COL_X, COL_X * 2);
+  d->fillRect(COL_END, 0, SCREEN_W - COL_END, 8, C_BLACK);
+}
+
 // Logo, with the flight, its route and the aircraft beside it.
 static void drawHeader(const Aircraft& a, const Route& r) {
   drawLogo(r, a, 2, 0);
-  String id = flightId(a), top = fitText(topLine(a, r), COL_W, 1);
-  text(COL_X, 0, top, P.top);
+  String id = flightId(a), top = topLine(a, r);
+  drawTopLine(top);
   const String &o = r.originCode, &dst = r.destCode;
   if (r.known && textW(o, 2) + textW(dst, 2) + 16 <= COL_W) {
     text(COL_X, 9, o, P.route, 2);
@@ -491,6 +513,13 @@ void drawFlight(const Aircraft& a, const Route& r, int index, int total, int mor
   // Fetch the logo now (may take a second the first time) so the animation
   // below doesn't stall halfway.
   logoGet(r.airlineIata, r.airlineIcao, true);
+  static String lastTop;
+  String top = topLine(a, r);
+  if (top != lastTop) {  // a new name starts from the beginning, after a pause
+    lastTop = top;
+    topScroll = 0;
+    topNextMs = millis() + 1500;
+  }
 
   bool slide = settings.animate && lastWasFlight && lastA.hex != a.hex;
   if (slide) {
@@ -522,6 +551,17 @@ void drawFlight(const Aircraft& a, const Route& r, int index, int total, int mor
 // ---------------------------------------------------------------------------
 // Clock frame, shown when the sky is quiet
 // ---------------------------------------------------------------------------
+
+void displayTick() {
+  if (!lastWasFlight || millis() < topNextMs) return;
+  String top = topLine(lastA, lastR);
+  const int w = textW(top, 1);
+  if (w <= COL_W) return;
+  topScroll = (topScroll + 1) % (w + TOP_GAP);
+  topNextMs = millis() + (topScroll == 0 ? 1500 : 40);  // pause each time it's back at the start
+  drawTopLine(top);
+  endFrame();
+}
 
 void drawClock(const struct tm& t, bool offline, int planesFiltered) {
   loadPalette(settings.theme);

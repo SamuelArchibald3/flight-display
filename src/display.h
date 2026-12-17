@@ -15,6 +15,7 @@ void displaySetBrightnessPct(uint8_t pct);  // 0 turns the panel off
 void drawFlight(const Aircraft& a, const Route& r, int index, int total, int more);
 void drawClock(const struct tm& t, bool offline, int planesFiltered);
 void drawBlank();
+void displayTick();  // call often: scrolls an airline name too long to fit
 void drawMessage(const char* l1, const char* l2 = "", const char* l3 = "",
                  const char* l4 = "");
 
