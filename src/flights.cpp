@@ -333,9 +333,9 @@ Route lookupRoute(const String& callsign) {
       r.airlineIata = fr["airline"]["iata"] | "";
       r.airlineIcao = fr["airline"]["icao"] | "";
       r.flightNumber = fr["callsign_iata"] | "";
-      // Canadian airlines adsbdb has no 2-letter code for.
+      // Canadian airlines adsbdb has no 2-letter code for, or the wrong name (PVL).
       static const char* fixes[][3] = {{"ROU", "AC", "Air Canada Rouge"}, {"WEN", "WS", "WestJet Encore"},
-                                       {"FLE", "F8", "Flair Airlines"}};
+                                       {"FLE", "F8", "Flair Airlines"}, {"PVL", "PB", "PAL Airlines"}};
       for (auto& x : fixes) {
         if (r.airlineIcao != x[0] || r.airlineIata.length()) continue;
         r.airlineIata = x[1];

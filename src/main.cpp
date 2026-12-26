@@ -194,6 +194,9 @@ void setup() {
 #else
   WiFiManager wm;
   wm.setConnectTimeout(20);
+  // After a power cut the router can take longer to start than the display:
+  // with nobody using the setup page, restart and try the saved Wi-Fi again.
+  wm.setConfigPortalTimeout(180);
   wm.setAPCallback([](WiFiManager*) {
     Serial.println("Wi-Fi setup portal open: " SETUP_AP_NAME);
     drawMessage("Wi-Fi setup", "On your phone join:", SETUP_AP_NAME, "then pick home Wi-Fi");
