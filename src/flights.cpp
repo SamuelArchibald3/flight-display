@@ -333,14 +333,25 @@ Route lookupRoute(const String& callsign) {
       r.airlineIata = fr["airline"]["iata"] | "";
       r.airlineIcao = fr["airline"]["icao"] | "";
       r.flightNumber = fr["callsign_iata"] | "";
-      // Canadian airlines adsbdb has no 2-letter code for, or the wrong name (PVL).
-      static const char* fixes[][3] = {{"ROU", "AC", "Air Canada Rouge"}, {"WEN", "WS", "WestJet Encore"},
-                                       {"FLE", "F8", "Flair Airlines"}, {"PVL", "PB", "PAL Airlines"}};
+      // Airlines adsbdb has the wrong name or 2-letter code for, mostly because
+      // the 3-letter code used to belong to someone else. No 2-letter code
+      // here means the logo sites have another airline's logo under it.
+      static const char* fixes[][3] = {
+          {"ROU", "AC", "Air Canada Rouge"}, {"WEN", "WS", "WestJet Encore"},
+          {"FLE", "F8", "Flair Airlines"},   {"PVL", "PB", "PAL Airlines"},
+          {"AKT", "5T", "Canadian North"},   {"TOR", "", "FlyGTA"},
+          {"VXP", "XP", "Avelo Airlines"},   {"BMA", "", "BermudAir"},
+          {"GXA", "", "GlobalX"},          {"JTL", "", "Jet Linx"},
+          {"EAI", "EA", "Emerald Airlines"}, {"MAC", "3O", "Air Arabia Maroc"},
+          {"DJT", "B0", "La Compagnie"},     {"CXI", "XR", "Corendon Airlines Europe"},
+          {"SWU", "BQ", "SkyAlps"},          {"RPA", "YX", "Republic Airways"},
+          {"ENY", "MQ", "Envoy Air"},        {"JIA", "OH", "PSA Airlines"},
+          {"PDT", "PT", "Piedmont Airlines"}, {"LOG", "LM", "Loganair"}};
       for (auto& x : fixes) {
-        if (r.airlineIcao != x[0] || r.airlineIata.length()) continue;
+        if (r.airlineIcao != x[0]) continue;
         r.airlineIata = x[1];
         r.airline = x[2];
-        r.flightNumber = x[1] + r.flightNumber;
+        r.flightNumber = String(x[1][0] ? x[1] : x[0]) + callsign.substring(3);
       }
       r.originCode = airportCode(fr["origin"]);
       r.originCity = asciiFold(fr["origin"]["municipality"] | "");
