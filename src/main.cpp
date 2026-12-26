@@ -53,6 +53,28 @@ static bool isNight(int hour) {
 
 static void render(bool force);
 
+// This board's printed antenna can be thrown off by the frame and wires, and
+// then full transmit power may work worse than low. Start low, and swap each
+// time the connection drops, so it settles on whichever one holds.
+static void wifiSetup() {
+  WiFi.setSleep(false);  // dozing between beacons drops a weak connection
+  WiFi.onEvent([](arduino_event_id_t event, arduino_event_info_t info) {
+    static bool low = true;
+    if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
+      // our own disconnects (part of every retry) say nothing about the signal
+      if (info.wifi_sta_disconnected.reason == WIFI_REASON_ASSOC_LEAVE) return;
+      low = !low;
+      Serial.printf("Wi-Fi lost (reason %d), trying %s power\n",
+                    info.wifi_sta_disconnected.reason, low ? "low" : "full");
+    } else if (event == ARDUINO_EVENT_WIFI_AP_START) {
+      low = true;
+    } else if (event != ARDUINO_EVENT_WIFI_STA_START) {
+      return;
+    }
+    WiFi.setTxPower(low ? WIFI_POWER_8_5dBm : WIFI_POWER_19_5dBm);
+  });
+}
+
 static void applyBrightness() {
   struct tm t;
   bool night = getLocalTime(&t, 0) && isNight(t.tm_hour);
@@ -185,6 +207,7 @@ void setup() {
   if (!displayBegin()) Serial.println("Display init failed (check pins / PSRAM settings)");
   drawMessage("Flight Display", "starting...");
 
+  wifiSetup();
   WiFi.mode(WIFI_STA);
 #ifdef SIMULATOR
   // Wokwi's virtual access point; there's no phone to run the setup portal.
@@ -277,6 +300,15 @@ void loop() {
   }
 
   if (!gSleeping) displayTick();
+
+  // The Wi-Fi library reconnects by itself, but gives up on some errors.
+  static uint32_t wifiOkMs = 0;
+  if (WiFi.status() == WL_CONNECTED) {
+    wifiOkMs = millis();
+  } else if (millis() - wifiOkMs >= 30000) {
+    wifiOkMs = millis();
+    WiFi.reconnect();
+  }
 
   if (now - lastBrightnessCheck >= BRIGHTNESS_CHECK_MS) {
     lastBrightnessCheck = now;

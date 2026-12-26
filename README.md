@@ -256,6 +256,7 @@ Both are free, need no account, and are fine for personal use.
 | No serial output | Set `-DARDUINO_USB_CDC_ON_BOOT=0` in `platformio.ini` (your USB-C port goes through a UART chip). |
 | Board reboots when the screen gets bright | Lower the brightness. Check the brick is the 6A (30 W) one. |
 | "offline" on the clock | Wi-Fi or internet is down. It recovers on its own. |
+| Wi-Fi keeps dropping | Keep the board's antenna end (the strip past the metal module) 1-2 cm clear of wires and panels, near the edge of the frame. The display tries low and full transmit power by itself. |
 | Badges instead of logos | The logo site is unreachable or doesn't have that airline. Check the URL under Display → Advanced in a browser (swap in a code like AC), or add logos by hand. |
 | App map is blank | The phone has no internet (the map comes from the web). The rest of the app still works. |
 | `flightdisplay.local` won't open | Use the IP shown at boot. Some Android phones don't support `.local` names. |
