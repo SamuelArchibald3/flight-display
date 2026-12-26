@@ -198,7 +198,8 @@ stays on screen until 30 minutes after it lands, and following turns itself off.
   along the bottom is green for the part flown.
 - Over oceans nobody receives the plane. The display shows how long ago it was
   last heard and keeps counting down.
-- Air Canada Express, Rouge and WestJet Encore ticket numbers work. Some other
+- Air Canada Express (Jazz and PAL), Rouge, WestJet Encore, PAL Airlines and
+  Canadian North ticket numbers work. Some other
   airlines fly under a different callsign from the ticket (US regional
   partners, some European airlines). For those, enter the callsign shown by a
   flight tracking site, such as EDV4645.

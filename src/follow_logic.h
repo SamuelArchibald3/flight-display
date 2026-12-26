@@ -49,7 +49,8 @@ inline std::string callsignList(const std::string& airlineIcao, const FlightId& 
 
 // The same, plus the partner airlines that fly some ticket numbers under
 // their own callsign: AC8339 is "JZA339" (Jazz), AC1864 "ROU1864" (Rouge),
-// WS3408 "WEN3408" (WestJet Encore).
+// WS3408 "WEN3408" (WestJet Encore), AC7690 "PVL7690" (PAL). adsbdb also has
+// old codes for PAL (SPR) and Canadian North (MPE), which now use PVL and AKT.
 inline std::string allCallsigns(const std::string& airlineIcao, const FlightId& f) {
   std::string out = callsignList(airlineIcao, f);
   int n = atoi(f.number.c_str());
@@ -61,7 +62,10 @@ inline std::string allCallsigns(const std::string& airlineIcao, const FlightId& 
   } else if (airlineIcao == "ACA" && n >= 7000 && n < 8000) partner = "JZA";
   else if (airlineIcao == "ACA" && n >= 1000 && n < 3000) partner = "ROU";
   else if (airlineIcao == "WJA" && n >= 3000 && n < 4000) partner = "WEN";
+  else if (airlineIcao == "SPR") partner = "PVL";
+  else if (airlineIcao == "MPE") partner = "AKT";
   if (partner) out += "," + callsignList(partner, p);
+  if (airlineIcao == "ACA" && n >= 7000 && n < 8000) out += "," + callsignList("PVL", p);  // Jazz or PAL
   return out;
 }
 

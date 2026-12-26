@@ -26,6 +26,9 @@ int main() {
   assert(allCallsigns("ACA", splitFlight("AC1864")) == "ACA1864,ROU1864");
   assert(allCallsigns("WJA", splitFlight("WS3408")) == "WJA3408,WEN3408");
   assert(allCallsigns("ACA", splitFlight("AC455")) == "ACA455,ACA0455");
+  assert(allCallsigns("ACA", splitFlight("AC7690")) == "ACA7690,JZA7690,PVL7690");
+  assert(allCallsigns("SPR", splitFlight("PB7690")) == "SPR7690,PVL7690");
+  assert(allCallsigns("MPE", splitFlight("5T870")) == "MPE870,MPE0870,AKT870,AKT0870");
 
   assert(headedThere(350, 10, 5000) && headedThere(10, 350, 5000));
   assert(!headedThere(90, 270, 5000) && headedThere(90, 270, 50) && headedThere(-1, 270, 5000));
