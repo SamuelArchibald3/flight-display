@@ -21,7 +21,7 @@ APP = os.path.join(ROOT, "web", "app.html")
 SETTINGS = {
     "lat": 45.4215, "lon": -75.6972, "radiusKm": 10, "minAltFt": 0, "maxAltFt": 45000,
     "kindMask": 63, "recentMin": 60, "hideNoRoute": False,
-    "follow": "", "maxPlanes": 3, "secondsPerPlane": 6, "showFlightNumber": False,
+    "follow": "", "maxPlanes": 3, "secondsPerPlane": 6,
     "animate": True, "theme": 0, "metrics": "alt,spd,vr,dist",
     "logoUrl": "", "altUnit": 0, "speedUnit": 0,
     "vrUnit": 0, "distUnit": 0, "brightDayPct": 50, "brightNightPct": 10,

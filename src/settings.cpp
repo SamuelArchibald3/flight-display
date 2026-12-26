@@ -64,7 +64,6 @@ void settingsLoad() {
 
   s.maxPlanes = prefs.getUChar("maxpl", d.maxPlanes);
   s.secondsPerPlane = prefs.getUChar("secs", d.secondsPerPlane);
-  s.showFlightNumber = prefs.getBool("fltno", d.showFlightNumber);
   s.animate = prefs.getBool("anim", d.animate);
   s.theme = prefs.getUChar("theme", d.theme);
   s.metrics = prefs.getString("metrics", d.metrics);
@@ -108,7 +107,6 @@ void settingsSave() {
 
   prefs.putUChar("maxpl", s.maxPlanes);
   prefs.putUChar("secs", s.secondsPerPlane);
-  prefs.putBool("fltno", s.showFlightNumber);
   prefs.putBool("anim", s.animate);
   prefs.putUChar("theme", s.theme);
   prefs.putString("metrics", s.metrics);

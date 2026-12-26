@@ -34,7 +34,6 @@ struct Settings {
   // ---- Display layout -----------------------------------------------------
   uint8_t maxPlanes = 3;         // cycle through the closest N planes (1-5)
   uint8_t secondsPerPlane = 6;   // how long each plane stays on screen
-  bool showFlightNumber = false; // top line: flight number instead of airline name
   bool animate = true;           // slide between planes
   uint8_t theme = 0;             // 0 white (FlightWall look), 1 amber, 2 colour
   // Up to 4 metrics along the bottom, comma separated, in order.

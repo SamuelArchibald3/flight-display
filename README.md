@@ -10,7 +10,7 @@ next. When nothing is nearby it shows a clock.
  +------+  Air Canada
  | logo |  YOW ----------> YYZ       <- big
  +------+
-  AC455    A320neo           C-FGKZ
+           A320neo            AC455
  -- . . -----------------------------
    ALT      SPD       VR       DST
   23000     412     +1280     6.2NW
@@ -132,8 +132,7 @@ On a phone, "Add to Home Screen" makes it open like an app.
   slider for how far out to look. Filters for altitude and
   what to show (passenger airlines, cargo, private and business jets, light
   aircraft, helicopters, military), and **hide flights with unknown routes**.
-- **Display:** theme (white like FlightWall, amber, or colour), airline name
-  or flight number on top, slide animation,
+- **Display:** theme (white like FlightWall, amber, or colour), slide animation,
   which four numbers go along the bottom (track is the direction it travels,
   heading is where the nose points), how many planes to cycle and for how
   long, and units. Also the airline logo manager (below).

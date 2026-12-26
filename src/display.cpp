@@ -339,10 +339,9 @@ static String flightId(const Aircraft& a) {
   return id;
 }
 
-// Airline name or flight number; for an unknown route, the kind of aircraft.
+// Airline name, or the kind of aircraft if that isn't known.
 static String topLine(const Aircraft& a, const Route& r) {
-  if (!r.known) return classLabel((AircraftClass)a.cls);
-  return settings.showFlightNumber || r.airline.isEmpty() ? flightNo(a, r) : r.airline;
+  return r.known && r.airline.length() ? r.airline : String(classLabel((AircraftClass)a.cls));
 }
 
 static String typeLine(const Aircraft& a) {
@@ -378,25 +377,16 @@ static int pickMetrics(const Aircraft& a, Metric ms[4]) {
   return n;
 }
 
-// Right-aligned on the same line as left, smaller if it has to be. False if
-// there's no room at all.
-static bool beside(const String& left, int y, const String& s, uint16_t c) {
-  const int room = COL_W - textW(left, 1) - 4;
-  if (textW(s, 1) <= room) textRight(COL_END, y, s, c);
-  else if (tinyW(s) <= room) tiny(COL_END - tinyW(s), y + 2, s, c);
-  else return false;
-  return true;
-}
-
 // A top line too long to fit scrolls by: topScroll pixels so far.
 static int topScroll = 0;
 static uint32_t topNextMs = 0;
+static const int TOP_W = COL_W + 1;  // one spare column, so 15 letters ("Air Canada Jazz") sit still
 static const int TOP_GAP = 24;  // between the end of the name and its next pass
 
 static void drawTopLine(const String& top) {
   const int w = textW(top, 1);
-  if (w <= COL_W || gY != 0) {  // mid-slide: just cut it off
-    text(COL_X, 0, fitText(top, COL_W, 1), P.top);
+  if (w <= TOP_W || gY != 0) {  // mid-slide: just cut it off
+    text(COL_X, 0, fitText(top, TOP_W, 1), P.top);
     return;
   }
   // GFX can't clip, so keep the logo's part of these rows and put it back.
@@ -413,8 +403,7 @@ static void drawTopLine(const String& top) {
 // Logo, with the flight, its route and the aircraft beside it.
 static void drawHeader(const Aircraft& a, const Route& r) {
   drawLogo(r, a, 2, 0);
-  String id = flightId(a), top = topLine(a, r);
-  drawTopLine(top);
+  drawTopLine(topLine(a, r));
   const String &o = r.originCode, &dst = r.destCode;
   if (r.known && textW(o, 2) + textW(dst, 2) + 16 <= COL_W) {
     text(COL_X, 9, o, P.route, 2);
@@ -422,18 +411,18 @@ static void drawHeader(const Aircraft& a, const Route& r) {
     arrow(COL_X + textW(o, 2) + 4, COL_END - textW(dst, 2) - 4, 15, 4);
   } else {
     // ICAO codes (CYOW) don't fit at double size.
-    String line = r.known ? o + " > " + dst : id;
+    String line = r.known ? o + " > " + dst : flightId(a);
     uint8_t size = textW(line, 2) <= COL_W ? 2 : 1;
     text(COL_X, size == 2 ? 9 : 13, fitText(line, COL_W, size), P.route, size);
   }
 
-  // With the airline's name on top, the flight number goes wherever there's
-  // room. Otherwise the registration goes next to the aircraft type.
-  String type = fitText(typeLine(a), COL_W, 1), extra = r.known || a.reg != id ? a.reg : String("");
+  // The flight number always goes under the route, beside the aircraft type,
+  // which is cut short if it has to be. With no route it's already up there.
+  String num = r.known ? flightNo(a, r) : String("");
+  String type = fitText(typeLine(a), num.length() ? COL_W - 4 - tinyW(num) : COL_W, 1);
   text(COL_X, 25, type, P.type);
-  String num = flightNo(a, r);
-  if (r.known && top != num && !beside(top, 0, num, P.top)) extra = num;
-  beside(type, 25, extra, P.label);
+  if (textW(num, 1) <= COL_W - 4 - textW(type, 1)) textRight(COL_END, 25, num, P.label);
+  else tiny(COL_END - tinyW(num), 27, num, P.label);
 }
 
 // "Flying over" / "Boulder, Colorado", in place of a followed flight's numbers.
@@ -556,7 +545,7 @@ void displayTick() {
   if (!lastWasFlight || millis() < topNextMs) return;
   String top = topLine(lastA, lastR);
   const int w = textW(top, 1);
-  if (w <= COL_W) return;
+  if (w <= TOP_W) return;
   topScroll = (topScroll + 1) % (w + TOP_GAP);
   topNextMs = millis() + (topScroll == 0 ? 1500 : 40);  // pause each time it's back at the start
   drawTopLine(top);

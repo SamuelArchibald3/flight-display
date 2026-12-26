@@ -75,7 +75,6 @@ static void settingsToJson(JsonObject o) {
   o["recentMin"] = s.recentMin;
   o["maxPlanes"] = s.maxPlanes;
   o["secondsPerPlane"] = s.secondsPerPlane;
-  o["showFlightNumber"] = s.showFlightNumber;
   o["animate"] = s.animate;
   o["theme"] = s.theme;
   o["metrics"] = s.metrics;
@@ -119,7 +118,6 @@ static void handleSettings() {
   take(in, "recentMin", s.recentMin);
   take(in, "maxPlanes", s.maxPlanes);
   take(in, "secondsPerPlane", s.secondsPerPlane);
-  take(in, "showFlightNumber", s.showFlightNumber);
   take(in, "animate", s.animate);
   take(in, "theme", s.theme);
   take(in, "metrics", s.metrics);

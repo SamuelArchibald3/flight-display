@@ -251,8 +251,6 @@ nav svg{width:23px;height:23px}
 
   <h2>Layout</h2>
   <div class="card">
-    <div class="row"><span class="lbl">Top line</span>
-      <div class="seg" id="showFlightNumber"><button data-v="false">Airline</button><button data-v="true">Flight no.</button></div></div>
     <div class="row"><label for="animate">Slide between planes</label><label class="sw"><input type="checkbox" id="animate"><span></span></label></div>
     <div style="padding-top:12px"><span class="lbl">Numbers</span><small class="hint" style="margin-bottom:8px">Up to four, in order: left then right, top line first. A followed flight has its own.</small>
       <div class="metrics" id="metrics"></div></div>
@@ -686,7 +684,7 @@ function buildStatic() {
     $("#" + id).onchange = e => set(id, e.target.checked);
 
   // segmented + theme buttons
-  for (const id of ["showFlightNumber", "altUnit", "speedUnit", "vrUnit", "distUnit", "nightMode", "theme"])
+  for (const id of ["altUnit", "speedUnit", "vrUnit", "distUnit", "nightMode", "theme"])
     $$("#" + id + " button").forEach(b => b.onclick = () => {
       $$("#" + id + " button").forEach(x => x.classList.toggle("on", x === b));
       set(id, b.dataset.v === "true" ? true : b.dataset.v === "false" ? false : +b.dataset.v);
@@ -732,7 +730,7 @@ function fillControls() {
     const el = $("#" + id); if (document.activeElement !== el) { el.value = S[id]; el.oninput(); }
   }
   for (const id of ["hideNoRoute", "animate", "clock24h", "screenOn"]) $("#" + id).checked = !!S[id];
-  for (const id of ["showFlightNumber", "altUnit", "speedUnit", "vrUnit", "distUnit", "nightMode", "theme"])
+  for (const id of ["altUnit", "speedUnit", "vrUnit", "distUnit", "nightMode", "theme"])
     $$("#" + id + " button").forEach(b => b.classList.toggle("on", String(S[id]) === b.dataset.v));
   $$("#kinds button").forEach(b => b.classList.toggle("on", !!(S.kindMask & (1 << +b.dataset.bit))));
   $("#recentMin").value = S.recentMin;
