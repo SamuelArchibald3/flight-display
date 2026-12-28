@@ -32,6 +32,10 @@ void settingsSanitize(Settings& s) {
   for (char c : s.follow)
     if (isalnum((unsigned char)c) && follow.length() < 8) follow += (char)toupper((unsigned char)c);
   s.follow = follow;
+  String faKey;  // goes into a request header
+  for (char c : s.faKey)
+    if (isalnum((unsigned char)c) && faKey.length() < 64) faKey += c;
+  s.faKey = faKey;
   if (s.metrics.length() > 40) s.metrics = s.metrics.substring(0, 40);
   if (s.logoUrl.length() > 200) s.logoUrl = s.logoUrl.substring(0, 200);
   if (s.tz.length() == 0) s.tz = Settings().tz;
@@ -61,6 +65,8 @@ void settingsLoad() {
 
   s.recentMin = prefs.getUShort("recent", d.recentMin);
   if (prefs.isKey("follow")) s.follow = prefs.getString("follow", d.follow);
+
+  if (prefs.isKey("fakey")) s.faKey = prefs.getString("fakey", d.faKey);
 
   s.maxPlanes = prefs.getUChar("maxpl", d.maxPlanes);
   s.secondsPerPlane = prefs.getUChar("secs", d.secondsPerPlane);
@@ -103,6 +109,7 @@ void settingsSave() {
   prefs.putBool("hidenr", s.hideNoRoute);
 
   prefs.putString("follow", s.follow);
+  prefs.putString("fakey", s.faKey);
   prefs.putUShort("recent", s.recentMin);
 
   prefs.putUChar("maxpl", s.maxPlanes);

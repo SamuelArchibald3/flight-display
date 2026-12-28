@@ -30,6 +30,47 @@ int main() {
   assert(allCallsigns("SPR", splitFlight("PB7690")) == "SPR7690,PVL7690");
   assert(allCallsigns("MPE", splitFlight("5T870")) == "MPE870,MPE0870,AKT870,AKT0870");
 
+  std::string letters = letterCallsigns("AFR", splitFlight("AF328"));
+  assert(letters.substr(0, 16) == "AFR328A,AFR328B," && letters.size() == 26 * 8 - 1);
+  assert(letters.find("AFR328X") != std::string::npos);
+  assert(letterCallsigns("AFR", splitFlight("AF328X")) == "");
+
+  assert(flightAwareIdents("ACA", splitFlight("AC871")) == "ACA871");
+  assert(flightAwareIdents("JZA", splitFlight("QK625")) == "JZA625,ACA8625");
+  assert(flightAwareIdents("ACA", splitFlight("AC1864")) == "ACA1864,ROU1864");
+  assert(flightAwareIdents("SPR", splitFlight("PB7690")) == "PVL7690");
+
+  assert(isoToEpoch("1970-01-01T00:00:00Z") == 0 && isoToEpoch("") == 0);
+  assert(isoToEpoch("2024-02-29T12:00:00Z") == 1709208000);
+  assert(isoToEpoch("2026-12-28T19:02:10Z") == 1798484530);
+
+  {
+    const int64_t now = 1000000, h = 3600;
+    FaFlight gone, air, next, later;
+    gone.id = "gone", gone.out = now - 24 * h, gone.off = now - 23 * h, gone.landed = now - 16 * h;
+    air.id = "air", air.out = now - 2 * h, air.off = now - h, air.on = now + 5 * h;
+    next.id = "next", next.out = now + 2 * h;
+    later.id = "later", later.out = now + 26 * h;
+    assert(pickFlight({later, next, air, gone}, now, "", false) == 2);
+    assert(pickFlight({later, next, gone}, now, "", false) == 1);
+    assert(pickFlight({later, next, gone}, now, "", true) == -1);  // landed long ago
+    assert(pickFlight({later, next, gone}, now, "gone", true) == 2);
+    assert(pickFlight({}, now, "", false) == -1);
+    FaFlight down = air;
+    down.landed = now - 600;
+    assert(pickFlight({later, down}, now, "", true) == 1 && pickFlight({later, down}, now, "", false) == 0);
+    FaFlight old = air;  // took off and was never heard of again
+    old.on = now - 2 * h;
+    assert(pickFlight({next, old}, now, "", false) == 0);
+    FaFlight moved = air;
+    air.diverted = true;
+    assert(pickFlight({air, moved}, now, "air", true) == 1);
+    next.cancelled = true;
+    assert(pickFlight({later, next}, now, "", false) == 1);
+    assert(checkAgainMin(&moved, now) == 5 && checkAgainMin(&later, now) == 60);
+    assert(checkAgainMin(nullptr, now) == 60 && checkAgainMin(&next, now) == 60);
+  }
+
   assert(headedThere(350, 10, 5000) && headedThere(10, 350, 5000));
   assert(!headedThere(90, 270, 5000) && headedThere(90, 270, 50) && headedThere(-1, 270, 5000));
 

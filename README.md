@@ -198,12 +198,36 @@ stays on screen until 30 minutes after it lands, and following turns itself off.
   along the bottom is green for the part flown.
 - Over oceans nobody receives the plane. The display shows how long ago it was
   last heard and keeps counting down.
+- If you start following while the plane is over an ocean or the far north, it
+  shows up once a receiver hears it, or straight away with a
+  [FlightAware key](#flightaware-optional).
+- Some airlines add a letter to the callsign: AF328 flies as AFR328X. The
+  display finds these when the route database has the same route for both.
 - Air Canada Express (Jazz and PAL), Rouge, WestJet Encore, PAL Airlines and
   Canadian North ticket numbers work. Some other
   airlines fly under a different callsign from the ticket (US regional
   partners, some European airlines). For those, enter the callsign shown by a
   flight tracking site, such as EDV4645.
 - If night mode is "screen off", the screen still turns off.
+
+### FlightAware (optional)
+
+With a FlightAware key, the display asks FlightAware about a followed flight
+that no receiver hears. The app then shows when it leaves and how late it is.
+Once it's in the air, the display shows its progress and the time to landing,
+and switches to live tracking when a receiver picks it up. Its exact position
+isn't shown before that.
+
+1. Sign up for the **Personal** tier of
+   [AeroAPI](https://www.flightaware.com/commercial/aeroapi/) and create a key.
+2. In the app: Settings -> **FlightAware** -> paste the key and save. Don't put
+   it in this repo, which is public. The app never shows it again, but it
+   travels over the home Wi-Fi unencrypted when you save it.
+
+A check costs half a cent and the first $5 a month are free (December 2026).
+The display checks every 5 minutes in the air, and every 10 to 60 minutes
+before that. It stops at 900 checks a month ($4.50). It only counts its own
+checks, so don't share the key with other programs.
 
 ### Wi-Fi updates
 
@@ -233,6 +257,7 @@ open http://localhost:8000. It serves the app with made-up planes.
   personal, non-commercial use, polled every 12 s. If it doesn't answer, the display asks
   [adsb.lol](https://adsb.lol/), which allows 500 requests a day (under two hours of polling).
   (airplanes.live now requires you to email them before using its API, so it isn't used.)
+- **Flights nobody hears:** [FlightAware AeroAPI](https://www.flightaware.com/commercial/aeroapi/), only with your own key.
 - **City names:** [GeoNames](https://www.geonames.org/) (CC BY 4.0), about 32,000
   places built into the firmware from `assets/cities.bin` (`tools/make_cities.py`).
 - **Routes and airlines:** [adsbdb.com](https://www.adsbdb.com/), by callsign, cached on the device.

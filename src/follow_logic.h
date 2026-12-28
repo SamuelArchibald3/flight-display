@@ -2,8 +2,11 @@
 // The parts of following a flight that need no hardware, so they can be
 // checked on a PC: see test/follow_logic_test.cpp.
 #include <cctype>
+#include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <vector>
 
 struct FlightId {
   std::string airline;  // "AC" or "ACA"; empty if it isn't an airline flight number
@@ -67,6 +70,85 @@ inline std::string allCallsigns(const std::string& airlineIcao, const FlightId& 
   if (partner) out += "," + callsignList(partner, p);
   if (airlineIcao == "ACA" && n >= 7000 && n < 8000) out += "," + callsignList("PVL", p);  // Jazz or PAL
   return out;
+}
+
+// Airlines sometimes add a letter to the ticket number: AF328 flies as
+// "AFR328X". Every such callsign, comma separated. The letter can also mean an
+// unrelated flight ("AFR62N" isn't AF62), so check the route of what's found.
+// shortcut: not for partner airlines' callsigns, add if a Jazz flight needs it.
+inline std::string letterCallsigns(const std::string& airlineIcao, const FlightId& f) {
+  std::string out;
+  if (!f.suffix.empty()) return out;
+  for (char c = 'A'; c <= 'Z'; c++) out += (out.empty() ? "" : ",") + airlineIcao + f.number + c;
+  return out;
+}
+
+// ---- FlightAware, the backup for flights no receiver hears -----------------
+
+// Names FlightAware may know the flight by, best first, comma separated. It
+// lists Jazz under Air Canada's numbers: JZA625 is ACA8625.
+inline std::string flightAwareIdents(const std::string& airlineIcao, const FlightId& f) {
+  const std::string rest = f.number + f.suffix, own = airlineIcao + rest;
+  const int n = atoi(f.number.c_str());
+  if (airlineIcao == "SPR") return "PVL" + rest;
+  if (airlineIcao == "MPE") return "AKT" + rest;
+  if (airlineIcao == "JZA" && n < 1000) return own + ",ACA" + std::to_string(n + 8000) + f.suffix;
+  if (airlineIcao == "ACA" && n >= 7000 && n < 8000) return own + ",JZA" + rest + ",PVL" + rest;
+  if (airlineIcao == "ACA" && n >= 8000 && n < 9000) return own + ",JZA" + rest;
+  if (airlineIcao == "ACA" && n >= 1000 && n < 3000) return own + ",ROU" + rest;
+  if (airlineIcao == "WJA" && n >= 3000 && n < 4000) return own + ",WEN" + rest;
+  return own;
+}
+
+// "2026-12-28T19:02:10Z" -> seconds since 1970, 0 if it isn't a time.
+inline int64_t isoToEpoch(const char* s) {
+  int y, mo, d, h, mi, sec;
+  if (sscanf(s, "%4d-%2d-%2dT%2d:%2d:%2d", &y, &mo, &d, &h, &mi, &sec) != 6) return 0;
+  if (mo <= 2) y--, mo += 12;  // years starting in March put the leap day last
+  int64_t days = 365LL * y + y / 4 - y / 100 + y / 400 + (153 * (mo - 3) + 2) / 5 + d - 719469;
+  return days * 86400 + h * 3600 + mi * 60 + sec;
+}
+
+// Times are seconds since 1970, 0 if unknown.
+struct FaFlight {
+  std::string id;   // FlightAware's own, one per flight per day
+  std::string atc;  // radio callsign, if it isn't the usual one
+  int64_t schedOut = 0, out = 0;  // leaves the gate: planned, expected
+  int64_t off = 0;                // took off
+  int64_t on = 0;                 // expected to touch down
+  int64_t landed = 0;             // touched down
+  bool cancelled = false, diverted = false;
+
+  // An hour late with no news: FlightAware has lost it too.
+  bool flying(int64_t now) const { return off && !landed && !cancelled && now < on + 3600; }
+};
+
+// Flight numbers repeat every day. Which one is being followed: the one in the
+// air, else the next to leave. tracking: it has already been in the air, so
+// one that just landed counts, and one that hasn't left doesn't. id: the one
+// picked before, "" if none. -1 if none fits.
+inline int pickFlight(const std::vector<FaFlight>& all, int64_t now, const std::string& id, bool tracking) {
+  int flying = -1, landed = -1, next = -1;
+  for (int i = 0; i < (int)all.size(); i++) {
+    const FaFlight& f = all[i];
+    if (f.diverted) continue;  // listed again with where it's going now
+    if (tracking && f.id == id && (f.flying(now) || f.landed)) return i;
+    if (f.flying(now)) {
+      if (flying < 0 || f.off > all[flying].off) flying = i;
+    } else if (f.landed) {
+      if (f.landed > now - 3600 && (landed < 0 || f.landed > all[landed].landed)) landed = i;
+    } else if (!f.off && f.out > now - (f.cancelled ? 0 : 3 * 3600)) {
+      if (next < 0 || f.out < all[next].out) next = i;
+    }
+  }
+  return flying >= 0 ? flying : tracking ? landed : next;
+}
+
+// Minutes until it's worth paying for another check. f: nullptr if none fits.
+inline int checkAgainMin(const FaFlight* f, int64_t now) {
+  if (!f || f->cancelled) return 60;
+  if (f->off) return 5;
+  return f->out - now > 3 * 3600 ? 60 : 10;
 }
 
 // Route data is sometimes wrong. Far from the destination, the plane has to

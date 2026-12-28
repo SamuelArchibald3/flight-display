@@ -27,6 +27,7 @@ struct Settings {
   // ---- Follow one flight --------------------------------------------------
   // Flight number ("AC455") to keep on screen wherever it is. "" = off.
   String follow = "";
+  String faKey = "";  // FlightAware AeroAPI key, "" = don't use it. Never sent back out.
 
   // ---- Recently overhead --------------------------------------------------
   uint16_t recentMin = 60;  // how far back the app's list goes

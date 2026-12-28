@@ -29,6 +29,7 @@
 
 #include "config.h"
 #include "display.h"
+#include "flightaware.h"
 #include "follow.h"
 #include "logos.h"
 #include "ota.h"
@@ -115,6 +116,7 @@ static void handleSettings() {
   take(in, "kindMask", s.kindMask);
   take(in, "hideNoRoute", s.hideNoRoute);
   take(in, "follow", s.follow);
+  take(in, "faKey", s.faKey);
   take(in, "recentMin", s.recentMin);
   take(in, "maxPlanes", s.maxPlanes);
   take(in, "secondsPerPlane", s.secondsPerPlane);
@@ -234,7 +236,7 @@ static void handleState() {
     planeToJson(a, looked ? &r : nullptr, arr.add<JsonObject>());
   }
 
-  static const char* followNames[] = {"", "waiting", "flying", "lost", "landed"};
+  static const char* followNames[] = {"", "waiting", "flying", "lost", "landed", "enroute"};
   JsonObject fo = doc["follow"].to<JsonObject>();
   fo["flight"] = settings.follow;
   fo["status"] = followNames[followStatus()];
@@ -243,7 +245,20 @@ static void handleState() {
     fo["toGoKm"] = a->toGoKm;
     fo["etaMin"] = a->etaMin;
     fo["lostMin"] = a->lostMin;
+  } else if (const FaInfo* f = faFlight()) {  // not in the air yet
+    fo["departs"] = f->out;
+    fo["lateMin"] = f->schedOut ? (int)((f->out - f->schedOut) / 60) : 0;
+    fo["cancelled"] = f->cancelled;
+    fo["fromCity"] = f->fromCity;
+    fo["toCity"] = f->toCity;
   }
+
+  // Not the key itself: anyone on the Wi-Fi can read this.
+  JsonObject fa = doc["flightaware"].to<JsonObject>();
+  fa["hasKey"] = settings.faKey.length() > 0;
+  fa["used"] = faUsed();
+  fa["limit"] = FA_MONTHLY_LIMIT;
+  fa["error"] = gFaError;
   sendJson(doc);
 }
 

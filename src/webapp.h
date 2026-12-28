@@ -97,7 +97,7 @@ summary{cursor:pointer;padding:6px 0}
 .row label,.row .lbl{flex:1}
 .row small,.hint{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .val{font:13px var(--mono);color:var(--amber);min-width:56px;text-align:right}
-input[type=number],input[type=text],select{background:var(--card2);color:var(--text);border:1px solid var(--line);
+input[type=number],input[type=text],input[type=password],select{background:var(--card2);color:var(--text);border:1px solid var(--line);
   border-radius:10px;padding:9px 10px;font:inherit;font-size:15px;width:100%}
 input[type=number]{width:110px;text-align:right;font-family:var(--mono)}
 select{width:auto;max-width:60%}
@@ -317,6 +317,15 @@ nav svg{width:23px;height:23px}
     <div class="row"><span class="lbl">Night starts</span><select id="nightStartHour"></select></div>
     <div class="row"><span class="lbl">Night ends</span><select id="nightEndHour"></select></div>
     <div class="row"><span class="lbl">At night</span><div class="seg" id="nightMode"><button data-v="0">Dim</button><button data-v="1">Screen off</button></div></div>
+  </div>
+
+  <h2>FlightAware</h2>
+  <div class="card">
+    <form class="row" id="faForm"><label for="faKey">AeroAPI key<small id="faText" role="status"></small></label>
+      <span class="pair"><input type="password" id="faKey" maxlength="64" autocomplete="off" spellcheck="false" style="width:110px">
+      <button class="btn pri">Save</button></span></form>
+    <div class="btns" style="margin-top:10px"><button class="btn danger" id="faRemove" hidden>Remove key</button></div>
+    <small class="hint" style="margin-top:10px">Optional. Times and progress for a followed flight that no receiver hears, such as over an ocean. Get a key from the Personal tier of <a href="https://www.flightaware.com/commercial/aeroapi/" target="_blank" rel="noopener" style="color:inherit">AeroAPI</a>.</small>
   </div>
 
   <h2>Clock</h2>
@@ -571,15 +580,19 @@ function renderFollow() {
   const f = state.follow || {}, p = f.plane, r = p && p.route;
   $("#followForm").hidden = !!f.flight; $("#followOn").hidden = !f.flight;
   if (!f.flight) return;
-  $("#followTitle").textContent = f.flight + (r && r.known ? ` · ${r.fromCity || r.from} to ${r.toCity || r.to}` : "");
+  $("#followTitle").textContent = f.flight + (r && r.known ? ` · ${r.fromCity || r.from} to ${r.toCity || r.to}` : f.fromCity && f.toCity ? ` · ${f.fromCity} to ${f.toCity}` : "");
+  const leaves = f.departs ? new Date(f.departs * 1e3).toLocaleString([], {weekday: "short", hour: "numeric", minute: "2-digit"}) : "";
   const left = f.etaMin >= 0 ? `Lands in about ${mins(f.etaMin)}, near ${new Date(Date.now() + f.etaMin * 6e4).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}.` : "";
   $("#followText").textContent = {
-    waiting: "Not in the air yet, or not found. It goes on the display once it takes off.",
+    waiting: f.cancelled ? `FlightAware has cancelled the ${leaves} flight, or stopped tracking it.`
+      : leaves ? `Leaves ${leaves}${f.lateMin >= 10 ? `, ${mins(f.lateMin)} late` : ""}. It goes on the display once it takes off.`
+      : "Not in the air yet, or out of range of any receiver, which is normal over oceans and the far north. It goes on the display once it's picked up.",
     flying: p && `${left} ${fmt.alt(p.alt)}, ${fmt.spd(p.spd)}.`,
     lost: `No signal for ${mins(f.lostMin || 0)}, which is normal over oceans. ${left}`,
+    enroute: `${left} In the air, says FlightAware. No receiver hears it yet, so where it is isn't known.`,
     landed: "Landed. The display goes back to normal within half an hour.",
   }[f.status] || "Looking for it…";
-  const a = $("#followMap"); a.hidden = !p;
+  const a = $("#followMap"); a.hidden = !(p && p.hex);
   if (p) a.href = "https://globe.adsb.lol/?icao=" + encodeURIComponent(p.hex);
 }
 async function follow(flight) {
@@ -592,6 +605,19 @@ $("#followForm").onsubmit = e => { e.preventDefault();
   if (v.length < 3) return toast("Type a flight number like AC455", true);
   follow(v); };
 $("#followStop").onclick = () => follow("");
+
+// ---------------------------------------------------------------- FlightAware key
+function renderFa() {
+  const f = state.flightaware || {};
+  $("#faText").textContent = f.hasKey ? `${f.error || "Key saved."} ${f.used} of ${f.limit} checks used this month.` : "No key saved";
+  $("#faRemove").hidden = !f.hasKey;
+}
+async function saveFaKey(faKey) {
+  try { await api("/api/settings", {faKey}); $("#faKey").value = ""; toast(faKey ? "Key saved" : "Key removed"); setTimeout(refresh, 900); }
+  catch (e) { toast(e.message, true); }
+}
+$("#faForm").onsubmit = e => { e.preventDefault(); const v = $("#faKey").value.trim(); if (v) saveFaKey(v); };
+$("#faRemove").onclick = () => { if (confirm("Remove the FlightAware key from the display?")) saveFaKey(""); };
 
 // ---------------------------------------------------------------- maps
 const hasMap = () => typeof L !== "undefined";
@@ -988,7 +1014,7 @@ async function refresh() {
     else setStatus("ok", n ? `${n} overhead` : "Quiet skies");
     $("#led").classList.toggle("dim", state.sleeping);
     $("#ledcap").textContent = !S.screenOn ? "turned off in Settings" : state.sleeping ? "screen off (night)" : "live";
-    renderFollow(); renderPlanes(); renderLiveMap(); renderPrefetch();
+    renderFollow(); renderFa(); renderPlanes(); renderLiveMap(); renderPrefetch();
     if (tab === "live" && Date.now() - recentAt > 15000) loadRecent();
     if (tab === "device") renderInfo();
   } catch (e) { console.error(e); setStatus("bad", "Can't reach display"); }

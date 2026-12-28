@@ -362,7 +362,11 @@ static int pickMetrics(const Aircraft& a, Metric ms[4]) {
   // The followed flight counts down to landing. With no signal, its altitude
   // and speed are out of date, so leave them out.
   String keys = settings.metrics;
-  if (a.lostMin) keys = a.etaMin >= 0 ? "seen,togo,eta" : "seen";
+  if (a.lostMin || a.estimated) {
+    keys = a.lostMin ? "seen" : "";
+    if (a.toGoKm >= 0 && a.etaMin >= 0) keys += ",togo";
+    if (a.etaMin >= 0) keys += ",eta";
+  }
   else if (a.etaMin >= 0) keys = "alt,spd,togo,eta";
   keys += ",";
   int n = 0, start = 0;

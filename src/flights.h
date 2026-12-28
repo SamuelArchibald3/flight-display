@@ -29,6 +29,7 @@ struct Aircraft {
   int etaMin = -1;  // minutes until landing, -1 if unknown
   int lostMin = 0;  // minutes since anyone received it
   bool landed = false;
+  bool estimated = false;  // no position: only FlightAware knows of it
   float progress = -1;   // 0 at the origin to 1 at the destination, -1 if unknown
   String doing, where;   // "Flying over", "Sudbury"
 };

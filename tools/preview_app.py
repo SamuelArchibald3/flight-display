@@ -113,12 +113,17 @@ def frame():
 
 
 def follow():
-    """AC455 flies, AC1 is out of range, AC2 has landed, the rest are waiting."""
+    """AC455 flies, AC1 is out of range, AC2 has landed. FlightAware knows AC3 is
+    in the air, AC4 is late and AC5 is cancelled. The rest are waiting."""
     n = SETTINGS["follow"]
-    st = {"": "", "AC455": "flying", "AC1": "lost", "AC2": "landed"}.get(n, "waiting")
+    st = {"": "", "AC455": "flying", "AC1": "lost", "AC2": "landed", "AC3": "enroute"}.get(n, "waiting")
     out = {"flight": n, "status": st}
-    if st in ("flying", "lost", "landed"):
+    if n in ("AC4", "AC5"):
+        out.update(departs=int(time.time()) + 7200, lateMin=25, cancelled=n == "AC5", fromCity="Montreal", toCity="Paris")
+    if st in ("flying", "lost", "landed", "enroute"):
         p = {k: v for k, v in PLANES[0].items() if k not in "bd"}
+        if st == "enroute":
+            p["hex"] = ""
         out.update(plane=p, toGoKm=941, etaMin=84, lostMin=95 if st == "lost" else 0)
     return out
 
@@ -147,6 +152,7 @@ def state():
         "showing": planes[0]["hex"] if planes else "",
         "sleeping": not SETTINGS["screenOn"], "filteredOut": 1, "logoDownload": prefetch_status(), "pinned": PIN.get("hex", "") if PIN.get("until", 0) > time.time() else "",
         "settings": SETTINGS, "planes": planes, "follow": follow(),
+        "flightaware": {"hasKey": bool(FA["key"]), "used": 12, "limit": 900, "error": ""},
     }
 
 
@@ -163,6 +169,7 @@ def recent():
 
 
 PIN = {}
+FA = {"key": ""}
 VERSION = {"v": "2.1"}
 
 
@@ -218,6 +225,7 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         b = self.body()
         if self.path == "/api/settings":
+            FA["key"] = b.get("faKey", FA["key"])
             for k, v in b.items():
                 if k in SETTINGS:
                     SETTINGS[k] = v
