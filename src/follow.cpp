@@ -73,11 +73,12 @@ static bool sameRouteAsTicket(const Aircraft& a) {
 // By the callsign the plane really uses, without zero padding. Cached, so
 // this only goes to the network until it gets an answer.
 static void findRoute() {
+  route = lookupRoute(flightNumberOf(plane.callsign.c_str()).c_str());
+  if (!letterAdded(plane)) return;
+  // Show AF328 as AFR328, not the AFR328X that it's flying as.
   FlightId f = splitFlight(plane.callsign.c_str());
-  String cs = f.airline.empty() ? plane.callsign : String((f.airline + f.number + f.suffix).c_str());
-  route = lookupRoute(cs);
-  // Show the ticket number that was typed in, not the partner airline's.
-  if (splitFlight(target.c_str()).airline.length() == 2) route.flightNumber = target;
+  const FaInfo* fa = faFlight();
+  route.flightNumber = fa && plane.callsign == fa->atc.c_str() ? fa->ident : String((f.airline + f.number).c_str());
 }
 
 // No receiver hears the flight: go by what FlightAware last said. False if
@@ -106,8 +107,8 @@ static bool useFlightAware() {
     if (!route.known) {
       route.airlineIata = f->operatorIata;
       route.airlineIcao = f->operatorIcao;
-      route.flightNumber = f->ident;
     }
+    route.flightNumber = f->ident;
     if (f->fromCode.length() && f->toCode.length()) {
       route.known = true;
       route.originCode = f->fromCode;
@@ -115,7 +116,6 @@ static bool useFlightAware() {
       route.destCode = f->toCode;
       route.destCity = f->toCity;
     }
-    if (splitFlight(target.c_str()).airline.length() == 2) route.flightNumber = target;
   }
   if (f->landed) plane.onGround = true;
   return true;

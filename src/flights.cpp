@@ -8,6 +8,7 @@
 #include <cmath>
 
 #include "config.h"
+#include "follow_logic.h"
 #include "types.h"
 
 // ---------------------------------------------------------------------------
@@ -332,7 +333,7 @@ Route lookupRoute(const String& callsign) {
       r.airline = asciiFold(fr["airline"]["name"] | "");
       r.airlineIata = fr["airline"]["iata"] | "";
       r.airlineIcao = fr["airline"]["icao"] | "";
-      r.flightNumber = fr["callsign_iata"] | "";
+      r.flightNumber = flightNumberOf(callsign.c_str()).c_str();
       // Airlines adsbdb has the wrong name or 2-letter code for, mostly because
       // the 3-letter code used to belong to someone else. No 2-letter code
       // here means the logo sites have another airline's logo under it.
@@ -351,7 +352,6 @@ Route lookupRoute(const String& callsign) {
         if (r.airlineIcao != x[0]) continue;
         r.airlineIata = x[1];
         r.airline = x[2];
-        r.flightNumber = String(x[1][0] ? x[1] : x[0]) + callsign.substring(3);
       }
       r.originCode = airportCode(fr["origin"]);
       r.originCity = asciiFold(fr["origin"]["municipality"] | "");

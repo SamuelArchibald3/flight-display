@@ -10,7 +10,7 @@ next. When nothing is nearby it shows a clock.
  +------+  Air Canada
  | logo |  YOW ----------> YYZ       <- big
  +------+
-           A320neo            AC455
+           A320neo           ACA455
  -- . . -----------------------------
    ALT      SPD       VR       DST
   23000     412     +1280     6.2NW
@@ -189,6 +189,8 @@ name (no symbol) becomes a badge in the logo's own colour.
 Until the flight takes off, the display carries on as normal. Then the flight
 stays on screen until 30 minutes after it lands, and following turns itself off.
 
+- Flight numbers are shown the way FlightAware lists them, with the 3-letter
+  airline code: AC455 is ACA455, and Jazz's QK625 is JZA625. You can type either.
 - Flight numbers repeat every day, so enter it on the day of travel, after any
   earlier flight with the same number has landed.
 - The landing time is a rough estimate from distance and speed. Use the

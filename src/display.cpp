@@ -223,9 +223,9 @@ void displaySetBrightnessPct(uint8_t pct) {
 // ---------------------------------------------------------------------------
 // Flight frame (128 x 64)
 //
-//   +--------+  AC455                              y=0
+//   +--------+  Air Canada                         y=0
 //   |  logo  |  YOW ------------> YYZ  (big)       y=9
-//   +--------+  A320neo              C-FGKZ        y=25
+//   +--------+  A320neo              ACA455        y=25
 //   --- . . . ----------------------------------   y=34  (page dots)
 //   ALT 23000ft                      SPD 410kt     y=39
 //   VR +1280fpm                    DST 25km NW     y=51

@@ -33,17 +33,17 @@ SETTINGS = {
 PLANES = [
     dict(hex="c0ffee", cs="XAA455", reg="C-FXAA", type="A20N", typeName="A320neo", cls="airliner",
          alt=23000, spd=412, vr=1280, trk=238, b=315, d=6.2,
-         route=dict(known=True, airline="Example Air", iata="XA", icao="XAA", fn="XA455",
+         route=dict(known=True, airline="Example Air", iata="XA", icao="XAA", fn="XAA455",
                     **{"from": "YOW"}, fromCity="Ottawa", to="YYZ", toCity="Toronto")),
     dict(hex="c0b1a2", cs="XAA612", reg="C-GXAB", type="B38M", typeName="737 MAX 8", cls="airliner",
          alt=8400, spd=268, vr=-900, trk=60, b=90, d=3.4,
-         route=dict(known=True, airline="Example Air", iata="XA", icao="XAA", fn="XA612",
+         route=dict(known=True, airline="Example Air", iata="XA", icao="XAA", fn="XAA612",
                     **{"from": "YUL"}, fromCity="Montreal", to="YVR", toCity="Vancouver")),
     dict(hex="a1b2c3", cs="N172SP", reg="N172SP", type="C172", typeName="Cessna 172", cls="light",
          alt=2500, spd=105, vr=0, trk=90, b=200, d=1.8, route=dict(known=False)),
     dict(hex="c07777", cs="QQQ88", reg="C-FQQQ", type="DH8D", typeName="Dash 8-400", cls="small",
          alt=4100, spd=190, vr=-640, trk=170, b=20, d=8.9,
-         route=dict(known=True, airline="Sample Regional", iata="QQ", icao="QQQ", fn="QQ88",
+         route=dict(known=True, airline="Sample Regional", iata="QQ", icao="QQQ", fn="QQQ88",
                     **{"from": "YTZ"}, fromCity="Toronto", to="YOW", toCity="Ottawa")),
 ]
 LOGOS = {}

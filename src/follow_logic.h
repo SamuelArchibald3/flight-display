@@ -38,6 +38,12 @@ inline FlightId splitFlight(const std::string& id) {
   return FlightId();
 }
 
+// The flight number as FlightAware writes it: "ACA027" -> "ACA27".
+inline std::string flightNumberOf(const std::string& callsign) {
+  FlightId f = splitFlight(callsign);
+  return f.airline.empty() ? callsign : f.airline + f.number + f.suffix;
+}
+
 // Every way a plane may send this flight number, comma separated: Air Canada
 // 27 flies as "ACA027", others don't pad.
 inline std::string callsignList(const std::string& airlineIcao, const FlightId& f) {

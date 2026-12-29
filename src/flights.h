@@ -39,7 +39,7 @@ struct Route {
   String airline;      // "Air Canada"
   String airlineIata;  // "AC" (may be empty)
   String airlineIcao;  // "ACA" (may be empty)
-  String flightNumber; // airline-style number, "AC345" (may be empty)
+  String flightNumber; // as FlightAware writes it, "ACA345" (may be empty)
   String originCode;   // IATA if available, otherwise ICAO: "YOW"
   String originCity;   // "Ottawa"
   String destCode;

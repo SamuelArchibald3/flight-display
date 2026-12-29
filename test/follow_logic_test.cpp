@@ -11,6 +11,8 @@ int main() {
   assert(callsignList("ACA", f) == "ACA27,ACA027,ACA0027");
   f = splitFlight("ACA027");
   assert(f.airline == "ACA" && f.number == "27");
+  assert(flightNumberOf("ACA027") == "ACA27" && flightNumberOf("JZA625") == "JZA625");
+  assert(flightNumberOf("AFR62N") == "AFR62N" && flightNumberOf("CFGKZ") == "CFGKZ");
   assert(callsignList("ACA", splitFlight("AC1123")) == "ACA1123");
   assert(callsignList("ACA", splitFlight("AC455")) == "ACA455,ACA0455");
   f = splitFlight("F8801");
