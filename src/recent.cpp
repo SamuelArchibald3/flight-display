@@ -45,7 +45,7 @@ void recentPoll(const std::vector<Aircraft>& planes) {
     }
     p->here = true;
     p->lastSeenMs = now;
-    if (!p->routeLooked) p->routeLooked = peekRoute(callsign, p->route);
+    if (!p->routeLooked) p->routeLooked = peekRoute(callsign, p->route, &a);
   }
 }
 

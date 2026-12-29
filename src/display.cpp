@@ -341,7 +341,7 @@ static String flightId(const Aircraft& a) {
 
 // Airline name, or the kind of aircraft if that isn't known.
 static String topLine(const Aircraft& a, const Route& r) {
-  return r.known && r.airline.length() ? r.airline : String(classLabel((AircraftClass)a.cls));
+  return r.airline.length() ? r.airline : String(classLabel((AircraftClass)a.cls));
 }
 
 static String typeLine(const Aircraft& a) {

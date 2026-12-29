@@ -203,6 +203,7 @@ static bool parseAircraft(JsonObject ac, Aircraft& a) {
   a.reg = ac["r"] | "";
   a.type = ac["t"] | "";
   a.category = ac["category"] | "";
+  a.type = checkedType(a.callsign.c_str(), a.type.c_str(), a.category.c_str()).c_str();
   a.cls = classify(a.category, a.type);
   a.kind = flightKind(a.callsign.c_str(), a.type.c_str(), (ac["dbFlags"] | 0) & 1,  // bit 0: military
                       a.cls == CLS_HELI, a.cls == CLS_LIGHT);
@@ -265,12 +266,13 @@ bool airlineIcao(const String& iata, String& icao) {
 }
 
 // ---------------------------------------------------------------------------
-// Routes (adsbdb.com), with a small cache
+// Routes (adsbdb.com, then adsb.lol's copy of the VRS data), with a small cache
 // ---------------------------------------------------------------------------
 
 struct CacheEntry {
   String callsign;
   Route route;
+  bool checked = false;  // fitted a plane flying it
   uint32_t fetchedAt = 0;
   uint32_t lastUsed = 0;
 };
@@ -278,21 +280,32 @@ struct CacheEntry {
 static const int CACHE_SIZE = 32;
 static const uint32_t KNOWN_TTL_MS = 12UL * 60 * 60 * 1000;   // 12 h
 static const uint32_t UNKNOWN_TTL_MS = 2UL * 60 * 60 * 1000;  // 2 h
+static const uint32_t CHECKED_MS = 60UL * 60 * 1000;
 static CacheEntry cache[CACHE_SIZE];
 
-static CacheEntry* cacheFind(const String& cs) {
+static bool fits(const Route& r, const Aircraft& a) {
+  if (!r.hasOriginPos || !r.hasDestPos) return true;
+  return routeFits(distanceKm(r.originLat, r.originLon, a.lat, a.lon), distanceKm(a.lat, a.lon, r.destLat, r.destLon),
+                   distanceKm(r.originLat, r.originLon, r.destLat, r.destLon), a.altFt, a.trackDeg,
+                   bearingTo(a.lat, a.lon, r.destLat, r.destLon));
+}
+
+// plane (optional): only a route that this plane can be flying.
+static CacheEntry* cacheFind(const String& cs, const Aircraft* plane) {
   uint32_t now = millis();
   for (auto& e : cache) {
     if (e.callsign != cs) continue;
-    uint32_t ttl = e.route.known ? KNOWN_TTL_MS : UNKNOWN_TTL_MS;
-    if (now - e.fetchedAt > ttl) return nullptr;
+    uint32_t age = now - e.fetchedAt;
+    if (age > (e.route.known ? KNOWN_TTL_MS : UNKNOWN_TTL_MS)) return nullptr;
+    // One that did fit stays for a while, whatever turns the plane makes.
+    if (plane && e.route.known && !(e.checked && age < CHECKED_MS) && !fits(e.route, *plane)) return nullptr;
     e.lastUsed = now;
     return &e;
   }
   return nullptr;
 }
 
-static void cachePut(const String& cs, const Route& r) {
+static void cachePut(const String& cs, const Route& r, bool checked) {
   CacheEntry* slot = &cache[0];
   for (auto& e : cache) {
     if (e.callsign == cs) { slot = &e; break; }
@@ -300,6 +313,7 @@ static void cachePut(const String& cs, const Route& r) {
   }
   slot->callsign = cs;
   slot->route = r;
+  slot->checked = checked;
   slot->fetchedAt = slot->lastUsed = millis();
 }
 
@@ -309,19 +323,54 @@ static String airportCode(JsonObject ap) {
   return c;
 }
 
-bool peekRoute(const String& callsign, Route& r) {
-  if (CacheEntry* e = cacheFind(callsign)) {
+// The second source, for when the first one's route can't be right. Lists every
+// stop, so take the leg that fits the plane. False if the site didn't answer.
+static bool secondRoute(const String& callsign, const Aircraft& plane, Route& r) {
+  JsonDocument doc;
+  String cs = flightNumberOf(callsign.c_str()).c_str();  // files have no zero padding
+  int code = httpGetJson("https://vrs-standing-data.adsb.lol/routes/" + cs.substring(0, 2) + "/" + cs + ".json", doc,
+                         nullptr);
+  Route leg = r;  // same airline
+  JsonArray stops = doc["_airports"];
+  for (size_t i = 0; code == 200 && i + 1 < stops.size(); i++) {
+    JsonObject from = stops[i], to = stops[i + 1];
+    leg.originCode = from["iata"] | (from["icao"] | "");
+    leg.originCity = asciiFold(from["location"] | "");
+    leg.originLat = from["lat"] | 0.0f;
+    leg.originLon = from["lon"] | 0.0f;
+    leg.destCode = to["iata"] | (to["icao"] | "");
+    leg.destCity = asciiFold(to["location"] | "");
+    leg.destLat = to["lat"] | 0.0f;
+    leg.destLon = to["lon"] | 0.0f;
+    leg.hasOriginPos = leg.hasDestPos = true;
+    if (leg.originCode.length() && leg.destCode.length() && fits(leg, plane)) {
+      r = leg;
+      return true;
+    }
+  }
+  // No route is better than a wrong one. Keep the airline.
+  Route none;
+  none.airline = r.airline;
+  none.airlineIata = r.airlineIata;
+  none.airlineIcao = r.airlineIcao;
+  none.flightNumber = r.flightNumber;
+  r = none;
+  return code == 200 || code == 404;
+}
+
+bool peekRoute(const String& callsign, Route& r, const Aircraft* plane) {
+  if (CacheEntry* e = cacheFind(callsign, plane)) {
     r = e->route;
     return true;
   }
   return false;
 }
 
-Route lookupRoute(const String& callsign) {
+Route lookupRoute(const String& callsign, const Aircraft* plane) {
   Route r;
   if (callsign.length() < 3) return r;  // nothing useful to look up
 
-  if (CacheEntry* e = cacheFind(callsign)) return e->route;
+  if (CacheEntry* e = cacheFind(callsign, plane)) return e->route;
 
   JsonDocument doc;
   int code = httpGetJson("https://api.adsbdb.com/v0/callsign/" + callsign, doc, nullptr);
@@ -365,10 +414,14 @@ Route lookupRoute(const String& callsign) {
       r.originLon = fr["origin"]["longitude"] | 0.0f;
       if (r.originCode.isEmpty() || r.destCode.isEmpty()) r.known = false;
     }
-    cachePut(callsign, r);
+    if (plane && r.known && !fits(r, *plane)) {
+      Serial.printf("[route] %s isn't flying %s-%s\n", callsign.c_str(), r.originCode.c_str(), r.destCode.c_str());
+      if (!secondRoute(callsign, *plane, r)) return r;  // try again next poll
+    }
+    cachePut(callsign, r, plane != nullptr);
   } else if (code == 404) {
     // adsbdb answers 404 "unknown callsign" for private flights etc.
-    cachePut(callsign, r);
+    cachePut(callsign, r, plane != nullptr);
   } else {
     // Rate limit or network trouble: don't cache, try again next poll.
     Serial.printf("[route] lookup failed for %s: %d\n", callsign.c_str(), code);

@@ -174,18 +174,20 @@ static void planeToJson(const Aircraft& a, const Route* r, JsonObject o) {
   if (r) {
     JsonObject ro = o["route"].to<JsonObject>();
     ro["known"] = r->known;
-    if (r->known) {
+    if (r->airlineIcao.length()) {  // known even for some flights with no route
       ro["airline"] = r->airline;
       ro["iata"] = r->airlineIata;
       ro["icao"] = r->airlineIcao;
       ro["fn"] = r->flightNumber;
+      o["logo"] = logoHas(r->airlineIata, r->airlineIcao)
+                      ? (r->airlineIata.length() ? r->airlineIata : r->airlineIcao)
+                      : String("");
+    }
+    if (r->known) {
       ro["from"] = r->originCode;
       ro["fromCity"] = r->originCity;
       ro["to"] = r->destCode;
       ro["toCity"] = r->destCity;
-      o["logo"] = logoHas(r->airlineIata, r->airlineIcao)
-                      ? (r->airlineIata.length() ? r->airlineIata : r->airlineIcao)
-                      : String("");
     }
   }
 }
@@ -232,7 +234,7 @@ static void handleState() {
   JsonArray arr = doc["planes"].to<JsonArray>();
   for (const Aircraft& a : gPlanes) {
     Route r;
-    bool looked = peekRoute(a.callsign, r);
+    bool looked = peekRoute(a.callsign, r, &a);
     planeToJson(a, looked ? &r : nullptr, arr.add<JsonObject>());
   }
 

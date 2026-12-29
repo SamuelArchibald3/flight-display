@@ -41,6 +41,19 @@ inline bool isAirlineType(const std::string& type) {
   return type.empty() || startsWithAny(type, types);
 }
 
+// The aircraft database has some airliners as the small plane that had their
+// registration before. Planes also send their size, so a big one with an airline
+// callsign can't be a Dash 8 or a Citation. Returns the type to show, "" if
+// unknown. category: ADS-B emitter category, "A3" and up is over 34 tonnes.
+inline std::string checkedType(const std::string& callsign, const std::string& type, const std::string& category) {
+  static const char* const alsoBig[] = {"GL", "FA", "A12", "A22", "IL", "AN", "C9", "C13", "C17", "L10", "T1", "T2", "SU9"};
+  if (category != "A3" && category != "A4" && category != "A5") return type;
+  if (callsign.size() < 4 || !isdigit((unsigned char)callsign[3])) return type;
+  const bool dash8 = type.compare(0, 3, "DH8") == 0;
+  if (!dash8 && (isAirlineType(type) || startsWithAny(type, alsoBig))) return type;
+  return dash8 && callsign.compare(0, 3, "POE") == 0 ? "E295" : "";  // Porter's only other type
+}
+
 inline FlightKind flightKind(const std::string& callsign, const std::string& type, bool military,
                              bool heli = false, bool light = false) {
   if (military) return KIND_MILITARY;

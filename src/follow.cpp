@@ -73,7 +73,7 @@ static bool sameRouteAsTicket(const Aircraft& a) {
 // By the callsign the plane really uses, without zero padding. Cached, so
 // this only goes to the network until it gets an answer.
 static void findRoute() {
-  route = lookupRoute(flightNumberOf(plane.callsign.c_str()).c_str());
+  route = lookupRoute(flightNumberOf(plane.callsign.c_str()).c_str(), &plane);
   if (!letterAdded(plane)) return;
   // Show AF328 as AFR328, not the AFR328X that it's flying as.
   FlightId f = splitFlight(plane.callsign.c_str());

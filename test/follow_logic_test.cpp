@@ -76,6 +76,13 @@ int main() {
   assert(headedThere(350, 10, 5000) && headedThere(10, 350, 5000));
   assert(!headedThere(90, 270, 5000) && headedThere(90, 270, 50) && headedThere(-1, 270, 5000));
 
+  // Near Ottawa: Newark-Maine and Newark-Charlotte don't pass here, Washington-Ottawa does.
+  assert(!routeFits(530, 602, 828, 3725, 238, 80) && !routeFits(560, 1104, 850, 34000, 243, 210));
+  assert(routeFits(700, 40, 735, 3725, 330, 340));
+  assert(routeFits(20, 2880, 2890, 3000, 70, 280));     // just took off, still turning
+  assert(!routeFits(1500, 1500, 2950, 36000, 90, 270)); // the other way
+  assert(!routeFits(1500, 1500, 2950, 1600, 270, 270)); // low, but nowhere near either airport
+
   assert(etaMinutes(926, 500, false) == 68);               // 1 h + approach
   assert(etaMinutes(926, 250, true) == etaMinutes(926, 400, false));
   assert(etaMinutes(0, 140, false) == 0);

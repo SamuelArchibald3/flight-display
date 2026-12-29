@@ -102,9 +102,9 @@ static void prefetchRoutes() {
   int fetched = 0;
   for (size_t i = 0; i < gPlanes.size() && (int)i < ROUTE_PREFETCH; i++) {
     Route r;
-    if (peekRoute(gPlanes[i].callsign, r)) continue;
+    if (peekRoute(gPlanes[i].callsign, r, &gPlanes[i])) continue;
     if (fetched >= ROUTE_FETCH_PER_POLL) break;
-    lookupRoute(gPlanes[i].callsign);
+    lookupRoute(gPlanes[i].callsign, &gPlanes[i]);
     fetched++;
   }
 }
@@ -114,7 +114,7 @@ static void buildShowList() {
   for (size_t i = 0; i < gPlanes.size(); i++) {
     if (settings.hideNoRoute) {
       Route r;
-      if (!peekRoute(gPlanes[i].callsign, r) || !r.known) continue;
+      if (!peekRoute(gPlanes[i].callsign, r, &gPlanes[i]) || !r.known) continue;
     }
     showIdx.push_back((int)i);
   }
@@ -159,7 +159,7 @@ static void render(bool force) {
   int pinned = millis() < gPinUntil ? findPlane(gPinHex) : -1;
   if (pinned >= 0) {
     const Aircraft& a = gPlanes[pinned];
-    drawFlight(a, lookupRoute(a.callsign), 0, 1, 0);
+    drawFlight(a, lookupRoute(a.callsign, &a), 0, 1, 0);
     gShowingHex = a.hex;
     lastMinuteDrawn = -1;
     return;
@@ -179,7 +179,7 @@ static void render(bool force) {
     int more = (int)showIdx.size() - n;
     int idx = rotIdx % n;
     const Aircraft& a = gPlanes[showIdx[idx]];
-    drawFlight(a, lookupRoute(a.callsign), idx, n, more);
+    drawFlight(a, lookupRoute(a.callsign, &a), idx, n, more);
     gShowingHex = a.hex;
     lastMinuteDrawn = -1;  // redraw the clock as soon as planes leave
     return;

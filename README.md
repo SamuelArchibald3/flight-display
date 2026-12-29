@@ -263,6 +263,9 @@ open http://localhost:8000. It serves the app with made-up planes.
 - **City names:** [GeoNames](https://www.geonames.org/) (CC BY 4.0), about 32,000
   places built into the firmware from `assets/cities.bin` (`tools/make_cities.py`).
 - **Routes and airlines:** [adsbdb.com](https://www.adsbdb.com/), by callsign, cached on the device.
+  Airlines reuse flight numbers, so a route is only shown if it fits where the plane is and
+  where it's heading. If it doesn't, the display tries [adsb.lol's route files](https://github.com/adsblol/vrs-standing-data),
+  and shows the airline and flight number without a route if that doesn't fit either.
   Routes for the closest planes are looked up a few at a time, before they reach the screen.
 - **Logos:** see [Airline logos](#airline-logos).
   Private planes and some charters have no route, so the display falls back to

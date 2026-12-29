@@ -165,6 +165,15 @@ inline bool headedThere(int trackDeg, float bearingToDest, float km) {
   return (off > 180 ? 360 - off : off) <= 75;
 }
 
+// Whether a plane can be flying this route, from where it is: route data is by
+// flight number, and airlines reuse those. Distances to the two airports and
+// between them, in km.
+inline bool routeFits(float fromKm, float toKm, float totalKm, int altFt, int trackDeg, float bearingToDest) {
+  if (fromKm + toKm - totalKm > 100 + 0.1f * totalKm) return false;  // too far off the direct path
+  if (altFt < 6000 && fromKm > 100 && toKm > 100) return false;      // that low, it's near an airport
+  return fromKm < 100 || headedThere(trackDeg, bearingToDest, toKm);
+}
+
 // Rough minutes until landing. A jet still climbing will speed up, so assume
 // cruise speed for it. The last stretch is flown slower: add up to 8 minutes.
 inline int etaMinutes(float km, int speedKt, bool climbingJet) {

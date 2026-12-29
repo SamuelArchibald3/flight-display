@@ -23,6 +23,11 @@ int main() {
   assert(flightKind("JCB1", "", false, true) == KIND_HELI);
   assert(flightKind("", "H60", true, true) == KIND_MILITARY);
 
+  assert(checkedType("POE797", "DH8D", "A3") == "E295" && checkedType("POE2196", "DH8D", "A2") == "DH8D");
+  assert(checkedType("ACA0583", "C550", "A3") == "" && checkedType("EVA004", "DH8C", "A5") == "");
+  assert(checkedType("ACA455", "A20N", "A3") == "A20N" && checkedType("EJA101", "GL5T", "A3") == "GL5T");
+  assert(checkedType("CFGKZ", "C172", "A1") == "C172" && checkedType("CFGKZ", "C172", "") == "C172");
+
   assert(mergeOldFilters(0x1F, 0x0F) == 0x3F);  // everything on stays everything on
   assert(mergeOldFilters(0x1B, 0x0F) == 0x2F);  // light aircraft off
   assert(mergeOldFilters(0x1F, 0x03) == 0x03);  // airlines and cargo only

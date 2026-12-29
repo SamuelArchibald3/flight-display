@@ -67,12 +67,13 @@ float distanceKm(float lat1, float lon1, float lat2, float lon2);
 float bearingTo(float lat1, float lon1, float lat2, float lon2);
 
 // Look up origin/destination for a callsign. Results (including "unknown")
-// are cached, so calling this every poll is cheap.
-Route lookupRoute(const String& callsign);
+// are cached, so calling this every poll is cheap. With a plane, a route that
+// it can't be flying from where it is comes back as unknown, with the airline.
+Route lookupRoute(const String& callsign, const Aircraft* plane = nullptr);
 
 // Cache only: true (and fills r) if the route for this callsign is already
 // known or known-to-be-unknown. Never touches the network.
-bool peekRoute(const String& callsign, Route& r);
+bool peekRoute(const String& callsign, Route& r, const Aircraft* plane = nullptr);
 
 // Compass point ("N", "NE", ...) for a bearing in degrees.
 const char* compassPoint(float bearingDeg);

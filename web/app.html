@@ -482,8 +482,8 @@ const fmt = {
 // ---------------------------------------------------------------- plane list
 function planeTitle(p) {
   const r = p.route;
-  const fn = (r && r.known && r.fn) || p.cs || p.reg || p.hex.toUpperCase();
-  return {fn, air: (r && r.known && r.airline) || (p.reg && p.reg !== fn ? p.reg : "")};
+  const fn = (r && r.fn) || p.cs || p.reg || p.hex.toUpperCase();
+  return {fn, air: (r && r.airline) || (p.reg && p.reg !== fn ? p.reg : "")};
 }
 function renderPlanes() {
   const box = $("#planes");
@@ -502,7 +502,7 @@ function renderPlanes() {
 function planeCard(p) {
     const gone = p.agoS !== undefined, r = p.route, t = planeTitle(p);
     const on = !gone && p.hex === state.showing, pinned = !gone && p.hex === state.pinned;
-    const code = (r && r.known && (r.iata || r.icao)) || "";
+    const code = (r && (r.iata || r.icao)) || "";
     const routeHtml = r && r.known
       ? `<div class="route"><span>${esc(r.from)}</span><span class="arr"></span><span>${esc(r.to)}</span>
          <span class="city">${esc(r.fromCity)}</span><span class="city">${esc(r.toCity)}</span></div>`
