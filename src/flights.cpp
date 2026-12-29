@@ -266,7 +266,7 @@ bool airlineIcao(const String& iata, String& icao) {
 }
 
 // ---------------------------------------------------------------------------
-// Routes (adsbdb.com, then adsb.lol's copy of the VRS data), with a small cache
+// Routes (adsb.lol's copy of the VRS data, then adsbdb.com), with a small cache
 // ---------------------------------------------------------------------------
 
 struct CacheEntry {
@@ -286,7 +286,7 @@ static CacheEntry cache[CACHE_SIZE];
 static bool fits(const Route& r, const Aircraft& a) {
   if (!r.hasOriginPos || !r.hasDestPos) return true;
   return routeFits(distanceKm(r.originLat, r.originLon, a.lat, a.lon), distanceKm(a.lat, a.lon, r.destLat, r.destLon),
-                   distanceKm(r.originLat, r.originLon, r.destLat, r.destLon), a.altFt, a.trackDeg,
+                   distanceKm(r.originLat, r.originLon, r.destLat, r.destLon), a.altFt, a.vrFpm, a.trackDeg,
                    bearingTo(a.lat, a.lon, r.destLat, r.destLon));
 }
 
@@ -323,17 +323,67 @@ static String airportCode(JsonObject ap) {
   return c;
 }
 
-// The second source, for when the first one's route can't be right. Lists every
-// stop, so take the leg that fits the plane. False if the site didn't answer.
-static bool secondRoute(const String& callsign, const Aircraft& plane, Route& r) {
+static void setAirline(Route& r, JsonObject airline, const String& icao) {
+  r.airline = asciiFold(airline["name"] | "");
+  r.airlineIata = airline["iata"] | "";
+  r.airlineIcao = airline["icao"] | icao.c_str();
+  // Airlines adsbdb has the wrong name or 2-letter code for, mostly because
+  // the 3-letter code used to belong to someone else. No 2-letter code
+  // here means the logo sites have another airline's logo under it.
+  static const char* fixes[][3] = {
+      {"ROU", "AC", "Air Canada Rouge"}, {"WEN", "WS", "WestJet Encore"},
+      {"FLE", "F8", "Flair Airlines"},   {"PVL", "PB", "PAL Airlines"},
+      {"AKT", "5T", "Canadian North"},   {"TOR", "", "FlyGTA"},
+      {"VXP", "XP", "Avelo Airlines"},   {"BMA", "", "BermudAir"},
+      {"GXA", "", "GlobalX"},          {"JTL", "", "Jet Linx"},
+      {"EAI", "EA", "Emerald Airlines"}, {"MAC", "3O", "Air Arabia Maroc"},
+      {"DJT", "B0", "La Compagnie"},     {"CXI", "XR", "Corendon Airlines Europe"},
+      {"SWU", "BQ", "SkyAlps"},          {"RPA", "YX", "Republic Airways"},
+      {"ENY", "MQ", "Envoy Air"},        {"JIA", "OH", "PSA Airlines"},
+      {"PDT", "PT", "Piedmont Airlines"}, {"LOG", "LM", "Loganair"}};
+  for (auto& x : fixes) {
+    if (r.airlineIcao != x[0]) continue;
+    r.airlineIata = x[1];
+    r.airline = x[2];
+  }
+}
+
+// The airline of a callsign, remembered until a restart. False if the site
+// didn't answer.
+static bool findAirline(const String& icao, Route& r) {
+  static std::vector<Route> known;
+  for (const Route& k : known) {
+    if (k.airlineIcao != icao) continue;
+    r.airline = k.airline;
+    r.airlineIata = k.airlineIata;
+    r.airlineIcao = icao;
+    return true;
+  }
   JsonDocument doc;
-  String cs = flightNumberOf(callsign.c_str()).c_str();  // files have no zero padding
-  int code = httpGetJson("https://vrs-standing-data.adsb.lol/routes/" + cs.substring(0, 2) + "/" + cs + ".json", doc,
-                         nullptr);
-  Route leg = r;  // same airline
+  int code = httpGetJson("https://api.adsbdb.com/v0/airline/" + icao, doc, nullptr);
+  if (code != 200 && code != 404) return false;
+  Route a;
+  setAirline(a, doc["response"][0], icao);
+  a.airlineIcao = icao;
+  if (known.size() >= 60) known.erase(known.begin());
+  known.push_back(a);
+  return findAirline(icao, r);
+}
+
+// adsb.lol's copy of the VRS route list, the more accurate of the two. It has
+// every stop, so take the leg that fits the plane. False if it has none.
+static bool vrsRoute(const String& cs, const Aircraft* plane, Route& r) {
+  JsonDocument doc;
+  if (httpGetJson("https://vrs-standing-data.adsb.lol/routes/" + cs.substring(0, 2) + "/" + cs + ".json", doc,
+                  nullptr) != 200)
+    return false;
   JsonArray stops = doc["_airports"];
-  for (size_t i = 0; code == 200 && i + 1 < stops.size(); i++) {
+  if (!plane && stops.size() != 2) return false;  // can't tell which leg
+  for (size_t i = 0; i + 1 < stops.size(); i++) {
     JsonObject from = stops[i], to = stops[i + 1];
+    Route leg;
+    leg.known = true;
+    leg.flightNumber = cs;
     leg.originCode = from["iata"] | (from["icao"] | "");
     leg.originCity = asciiFold(from["location"] | "");
     leg.originLat = from["lat"] | 0.0f;
@@ -343,19 +393,11 @@ static bool secondRoute(const String& callsign, const Aircraft& plane, Route& r)
     leg.destLat = to["lat"] | 0.0f;
     leg.destLon = to["lon"] | 0.0f;
     leg.hasOriginPos = leg.hasDestPos = true;
-    if (leg.originCode.length() && leg.destCode.length() && fits(leg, plane)) {
-      r = leg;
-      return true;
-    }
+    if (leg.originCode.isEmpty() || leg.destCode.isEmpty() || (plane && !fits(leg, *plane))) continue;
+    r = leg;
+    return true;
   }
-  // No route is better than a wrong one. Keep the airline.
-  Route none;
-  none.airline = r.airline;
-  none.airlineIata = r.airlineIata;
-  none.airlineIcao = r.airlineIcao;
-  none.flightNumber = r.flightNumber;
-  r = none;
-  return code == 200 || code == 404;
+  return false;
 }
 
 bool peekRoute(const String& callsign, Route& r, const Aircraft* plane) {
@@ -372,6 +414,17 @@ Route lookupRoute(const String& callsign, const Aircraft* plane) {
 
   if (CacheEntry* e = cacheFind(callsign, plane)) return e->route;
 
+  String cs = flightNumberOf(callsign.c_str()).c_str();  // no zero padding
+  Route vrs;
+  const bool haveVrs = splitFlight(cs.c_str()).airline.size() == 3 && vrsRoute(cs, plane, vrs);
+  auto useVrs = [&]() {
+    if (findAirline(cs.substring(0, 3), vrs)) cachePut(callsign, vrs, plane != nullptr);
+    return vrs;
+  };
+  if (haveVrs && !(plane && routeDoubtful(distanceKm(vrs.originLat, vrs.originLon, vrs.destLat, vrs.destLon),
+                                          plane->altFt)))
+    return useVrs();
+
   JsonDocument doc;
   int code = httpGetJson("https://api.adsbdb.com/v0/callsign/" + callsign, doc, nullptr);
 
@@ -379,29 +432,8 @@ Route lookupRoute(const String& callsign, const Aircraft* plane) {
     JsonObject fr = doc["response"]["flightroute"];
     if (!fr.isNull()) {
       r.known = true;
-      r.airline = asciiFold(fr["airline"]["name"] | "");
-      r.airlineIata = fr["airline"]["iata"] | "";
-      r.airlineIcao = fr["airline"]["icao"] | "";
-      r.flightNumber = flightNumberOf(callsign.c_str()).c_str();
-      // Airlines adsbdb has the wrong name or 2-letter code for, mostly because
-      // the 3-letter code used to belong to someone else. No 2-letter code
-      // here means the logo sites have another airline's logo under it.
-      static const char* fixes[][3] = {
-          {"ROU", "AC", "Air Canada Rouge"}, {"WEN", "WS", "WestJet Encore"},
-          {"FLE", "F8", "Flair Airlines"},   {"PVL", "PB", "PAL Airlines"},
-          {"AKT", "5T", "Canadian North"},   {"TOR", "", "FlyGTA"},
-          {"VXP", "XP", "Avelo Airlines"},   {"BMA", "", "BermudAir"},
-          {"GXA", "", "GlobalX"},          {"JTL", "", "Jet Linx"},
-          {"EAI", "EA", "Emerald Airlines"}, {"MAC", "3O", "Air Arabia Maroc"},
-          {"DJT", "B0", "La Compagnie"},     {"CXI", "XR", "Corendon Airlines Europe"},
-          {"SWU", "BQ", "SkyAlps"},          {"RPA", "YX", "Republic Airways"},
-          {"ENY", "MQ", "Envoy Air"},        {"JIA", "OH", "PSA Airlines"},
-          {"PDT", "PT", "Piedmont Airlines"}, {"LOG", "LM", "Loganair"}};
-      for (auto& x : fixes) {
-        if (r.airlineIcao != x[0]) continue;
-        r.airlineIata = x[1];
-        r.airline = x[2];
-      }
+      setAirline(r, fr["airline"], "");
+      r.flightNumber = cs;
       r.originCode = airportCode(fr["origin"]);
       r.originCity = asciiFold(fr["origin"]["municipality"] | "");
       r.destCode = airportCode(fr["destination"]);
@@ -414,11 +446,20 @@ Route lookupRoute(const String& callsign, const Aircraft* plane) {
       r.originLon = fr["origin"]["longitude"] | 0.0f;
       if (r.originCode.isEmpty() || r.destCode.isEmpty()) r.known = false;
     }
+    if (haveVrs && !(r.known && fits(r, *plane))) return useVrs();
     if (plane && r.known && !fits(r, *plane)) {
       Serial.printf("[route] %s isn't flying %s-%s\n", callsign.c_str(), r.originCode.c_str(), r.destCode.c_str());
-      if (!secondRoute(callsign, *plane, r)) return r;  // try again next poll
+      // No route is better than a wrong one. Keep the airline.
+      Route none;
+      none.airline = r.airline;
+      none.airlineIata = r.airlineIata;
+      none.airlineIcao = r.airlineIcao;
+      none.flightNumber = r.flightNumber;
+      r = none;
     }
     cachePut(callsign, r, plane != nullptr);
+  } else if (haveVrs) {
+    return useVrs();
   } else if (code == 404) {
     // adsbdb answers 404 "unknown callsign" for private flights etc.
     cachePut(callsign, r, plane != nullptr);
@@ -427,4 +468,32 @@ Route lookupRoute(const String& callsign, const Aircraft* plane) {
     Serial.printf("[route] lookup failed for %s: %d\n", callsign.c_str(), code);
   }
   return r;
+}
+
+// ---------------------------------------------------------------------------
+// Aircraft types the plane feeds don't have (hexdb.io)
+// ---------------------------------------------------------------------------
+
+bool findMissingType(Aircraft& a) {
+  if (a.type.length() || a.hex.length() != 6) return false;
+  struct Known {
+    String hex, type;
+  };
+  static std::vector<Known> known;
+  auto use = [&a](const String& type) {
+    a.type = checkedType(a.callsign.c_str(), type.c_str(), a.category.c_str()).c_str();
+    if (a.cls == CLS_OTHER) a.cls = classify(a.category, a.type);
+  };
+  for (const Known& k : known) {
+    if (k.hex != a.hex) continue;
+    use(k.type);
+    return false;
+  }
+  JsonDocument doc;
+  int code = httpGetJson("https://hexdb.io/api/v1/aircraft/" + a.hex, doc, nullptr);
+  // Remember failures too, so a site that's down isn't asked on every poll.
+  if (known.size() >= 60) known.erase(known.begin());
+  known.push_back({a.hex, code == 200 ? String(doc["ICAOTypeCode"] | "") : String("")});
+  use(known.back().type);
+  return true;
 }

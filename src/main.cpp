@@ -100,6 +100,8 @@ static void applyBrightness() {
 // so the web app list has them and "hide unknown routes" can work.
 static void prefetchRoutes() {
   int fetched = 0;
+  for (size_t i = 0; i < gPlanes.size() && (int)i < ROUTE_PREFETCH; i++)
+    if (findMissingType(gPlanes[i])) break;  // one new lookup per poll
   for (size_t i = 0; i < gPlanes.size() && (int)i < ROUTE_PREFETCH; i++) {
     Route r;
     if (peekRoute(gPlanes[i].callsign, r, &gPlanes[i])) continue;

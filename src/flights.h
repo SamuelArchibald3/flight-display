@@ -75,6 +75,10 @@ Route lookupRoute(const String& callsign, const Aircraft* plane = nullptr);
 // known or known-to-be-unknown. Never touches the network.
 bool peekRoute(const String& callsign, Route& r, const Aircraft* plane = nullptr);
 
+// Fills in a type that the feed didn't have. Remembered, so calling this every
+// poll is cheap. True if it had to go to the network.
+bool findMissingType(Aircraft& a);
+
 // Compass point ("N", "NE", ...) for a bearing in degrees.
 const char* compassPoint(float bearingDeg);
 

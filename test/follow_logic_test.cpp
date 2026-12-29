@@ -77,11 +77,15 @@ int main() {
   assert(!headedThere(90, 270, 5000) && headedThere(90, 270, 50) && headedThere(-1, 270, 5000));
 
   // Near Ottawa: Newark-Maine and Newark-Charlotte don't pass here, Washington-Ottawa does.
-  assert(!routeFits(530, 602, 828, 3725, 238, 80) && !routeFits(560, 1104, 850, 34000, 243, 210));
-  assert(routeFits(700, 40, 735, 3725, 330, 340));
-  assert(routeFits(20, 2880, 2890, 3000, 70, 280));     // just took off, still turning
-  assert(!routeFits(1500, 1500, 2950, 36000, 90, 270)); // the other way
-  assert(!routeFits(1500, 1500, 2950, 1600, 270, 270)); // low, but nowhere near either airport
+  assert(!routeFits(530, 602, 828, 3725, -900, 238, 80) && !routeFits(560, 1104, 850, 34000, 0, 243, 210));
+  assert(routeFits(700, 40, 735, 3725, -900, 330, 340));
+  assert(routeFits(20, 2880, 2890, 3000, 2000, 70, 280));     // just took off, still turning
+  assert(!routeFits(1500, 1500, 2950, 36000, 0, 90, 270)); // the other way
+  assert(!routeFits(1500, 1500, 2950, 1600, 0, 270, 270)); // low, but nowhere near either airport
+  assert(!routeFits(1500, 1500, 2950, 10000, -1500, 270, 270)); // coming down, the same
+  assert(routeFits(150, 150, 290, 10000, 0, 270, 270));          // a short hop, cruising
+
+  assert(routeDoubtful(505, 33950) && !routeDoubtful(505, 24000) && !routeDoubtful(4000, 36000));
 
   assert(etaMinutes(926, 500, false) == 68);               // 1 h + approach
   assert(etaMinutes(926, 250, true) == etaMinutes(926, 400, false));

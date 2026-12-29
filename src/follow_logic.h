@@ -168,11 +168,18 @@ inline bool headedThere(int trackDeg, float bearingToDest, float km) {
 // Whether a plane can be flying this route, from where it is: route data is by
 // flight number, and airlines reuse those. Distances to the two airports and
 // between them, in km.
-inline bool routeFits(float fromKm, float toKm, float totalKm, int altFt, int trackDeg, float bearingToDest) {
+inline bool routeFits(float fromKm, float toKm, float totalKm, int altFt, int vrFpm, int trackDeg,
+                      float bearingToDest) {
   if (fromKm + toKm - totalKm > 100 + 0.1f * totalKm) return false;  // too far off the direct path
-  if (altFt < 6000 && fromKm > 100 && toKm > 100) return false;      // that low, it's near an airport
+  // Low, or on its way up or down: it's near one of the two airports.
+  const bool low = altFt < 6000 || (altFt < 12000 && abs(vrFpm) > 500);
+  if (low && fromKm > 100 && toKm > 100) return false;
   return fromKm < 100 || headedThere(trackDeg, bearingToDest, toKm);
 }
+
+// Planes rarely climb this high for a short hop, so the route is worth a second
+// opinion: TSC761 at 34,000 ft was San Salvador-Montreal, not Toronto-Montreal.
+inline bool routeDoubtful(float totalKm, int altFt) { return totalKm < 700 && altFt > 30000; }
 
 // Rough minutes until landing. A jet still climbing will speed up, so assume
 // cruise speed for it. The last stretch is flown slower: add up to 8 minutes.

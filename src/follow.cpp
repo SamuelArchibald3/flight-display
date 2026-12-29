@@ -65,8 +65,8 @@ static Route ticketRoute() { return lookupRoute(callsigns.substring(0, callsigns
 static bool sameRouteAsTicket(const Aircraft& a) {
   const FaInfo* f = faFlight();
   if (f && f->off && a.callsign == f->atc.c_str()) return true;
-  Route ticket = ticketRoute();
-  Route r = lookupRoute(a.callsign);
+  Route ticket = lookupRoute(callsigns.substring(0, callsigns.indexOf(',')), &a);
+  Route r = lookupRoute(a.callsign, &a);
   return ticket.known && r.known && ticket.originCode == r.originCode && ticket.destCode == r.destCode;
 }
 
@@ -152,6 +152,7 @@ void followPoll() {
 
   if (best) {
     plane = *best;
+    findMissingType(plane);
     lastSeenMs = now;
     findRoute();
     destKm = -1;
