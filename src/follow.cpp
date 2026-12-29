@@ -45,8 +45,10 @@ static void stop() {
 static bool resolve() {
   FlightId f = splitFlight(target.c_str());
   String icao = f.airline.c_str();
-  if (icao == "F8") icao = "FLE";  // Flair; adsbdb has a defunct airline here
-  else if (icao.length() == 2 && !airlineIcao(f.airline.c_str(), icao)) return false;
+  if (icao.length() == 2) {
+    icao = currentAirline(f.airline).c_str();
+    if (icao.isEmpty() && !airlineIcao(f.airline.c_str(), icao)) return false;
+  }
   // No airline: a private plane, which sends its registration.
   callsigns = icao.isEmpty() ? target : String(allCallsigns(icao.c_str(), f).c_str());
   if (icao.length() && f.suffix.empty()) callsigns += "," + String(letterCallsigns(icao.c_str(), f).c_str());
@@ -73,7 +75,10 @@ static bool sameRouteAsTicket(const Aircraft& a) {
 // By the callsign the plane really uses, without zero padding. Cached, so
 // this only goes to the network until it gets an answer.
 static void findRoute() {
-  route = lookupRoute(flightNumberOf(plane.callsign.c_str()).c_str(), &plane);
+  Route r = lookupRoute(flightNumberOf(plane.callsign.c_str()).c_str(), &plane);
+  // A long detour can stop a route from fitting: Abu Dhabi-Manchester around
+  // Iran. It fitted before, so keep it.
+  if (r.known || !route.known) route = r;
   if (!letterAdded(plane)) return;
   // Show AF328 as AFR328, not the AFR328X that it's flying as.
   FlightId f = splitFlight(plane.callsign.c_str());
@@ -151,7 +156,11 @@ void followPoll() {
   now = millis();
 
   if (best) {
+    const int speedKt = plane.hex == best->hex ? plane.speedKt : 0;
     plane = *best;
+    // Often missing at the edge of a receiver's range. Without it there's no
+    // arrival time, and the flight was given up halfway across the ocean.
+    if (!plane.speedKt && plane.altFt > 10000) plane.speedKt = speedKt;
     findMissingType(plane);
     lastSeenMs = now;
     findRoute();

@@ -1,0 +1,8 @@
+{
+  "flash_settings": { "flash_mode": "dio", "flash_size": "16MB", "flash_freq": "80m" },
+  "flash_files": {
+    "0x0": ".pio/build/esp32s3-sim/bootloader.bin",
+    "0x8000": ".pio/build/esp32s3-sim/partitions.bin",
+    "0x10000": ".pio/build/esp32s3-sim/firmware.bin"
+  }
+}

@@ -297,8 +297,10 @@ static CacheEntry* cacheFind(const String& cs, const Aircraft* plane) {
     if (e.callsign != cs) continue;
     uint32_t age = now - e.fetchedAt;
     if (age > (e.route.known ? KNOWN_TTL_MS : UNKNOWN_TTL_MS)) return nullptr;
-    // One that did fit stays for a while, whatever turns the plane makes.
-    if (plane && e.route.known && !(e.checked && age < CHECKED_MS) && !fits(e.route, *plane)) return nullptr;
+    // One that did fit stays for a while, whatever turns the plane makes. Not
+    // down low, where it's clearest which airport the plane is using.
+    if (plane && e.route.known && !(e.checked && age < CHECKED_MS && plane->altFt >= 12000) && !fits(e.route, *plane))
+      return nullptr;
     e.lastUsed = now;
     return &e;
   }

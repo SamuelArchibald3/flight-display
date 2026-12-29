@@ -2,7 +2,9 @@
 # press F1 -> "Wokwi: Start Simulator" in VS Code.
 [wokwi]
 version = 1
-firmware = '.pio/build/esp32s3-sim/firmware.bin'
+# Lists the bootloader and partition table too: with firmware.bin alone, Wokwi
+# uses its own partitions, which are too small, and the board restarts forever.
+firmware = 'flasher_args.json'
 elf = '.pio/build/esp32s3-sim/firmware.elf'
 
 # Settings page: while the simulator runs, open http://localhost:8180

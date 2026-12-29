@@ -35,7 +35,7 @@ inline bool isCargoAirline(const std::string& callsign) {
 // airline-style callsigns (NetJets is "EJA123"), so the callsign isn't enough.
 inline bool isAirlineType(const std::string& type) {
   static const char* const types[] = {
-      "A19N", "A20N", "A21N", "A30", "A31", "A32", "A33", "A34", "A35", "A38", "B37", "B38", "B39", "B3X",
+      "A19N", "AJ27", "A20N", "A21N", "A30", "A31", "A32", "A33", "A34", "A35", "A38", "B37", "B38", "B39", "B3X",
       "B46", "B7", "BCS", "CRJ", "DC9", "DC1", "E11", "E12", "E13", "E14", "E17", "E19", "E29", "E45X", "E7",
       "DH8", "DHC7", "AT4", "AT7", "SF34", "SB20", "MD", "J328", "D328", "F70", "F100", "RJ", "B190", "SW4"};
   return type.empty() || startsWithAny(type, types);
@@ -46,7 +46,8 @@ inline bool isAirlineType(const std::string& type) {
 // callsign can't be a Dash 8 or a Citation. Returns the type to show, "" if
 // unknown. category: ADS-B emitter category, "A3" and up is over 34 tonnes.
 inline std::string checkedType(const std::string& callsign, const std::string& type, const std::string& category) {
-  static const char* const alsoBig[] = {"GL", "FA", "A12", "A22", "IL", "AN", "C9", "C13", "C17", "L10", "T1", "T2", "SU9"};
+  static const char* const alsoBig[] = {"GL", "FA", "A12", "A22", "IL", "AN", "C9", "C13", "C17", "L10", "T1", "T2", "SU9",
+                                          "GA", "A400", "C5M", "C30J"};
   if (category != "A3" && category != "A4" && category != "A5") return type;
   if (callsign.size() < 4 || !isdigit((unsigned char)callsign[3])) return type;
   const bool dash8 = type.compare(0, 3, "DH8") == 0;

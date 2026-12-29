@@ -24,6 +24,10 @@ void recentPoll(const std::vector<Aircraft>& planes) {
   lat = settings.lat;
   lon = settings.lon;
 
+  // All at once: growing it later needs a second, bigger block, and a restart
+  // follows when memory is too broken up to have one.
+  seen.reserve(MAX_RECENT);
+
   uint32_t now = millis();
   for (RecentPlane& p : seen) p.here = false;
   for (const Aircraft& a : planes) {

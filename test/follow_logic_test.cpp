@@ -23,6 +23,9 @@ int main() {
   assert(splitFlight("N172SPX").airline == "");
   assert(splitFlight("AC").airline == "" && splitFlight("").airline == "");
 
+  assert(currentAirline("LX") == "SWR" && currentAirline("QF") == "QFA" && currentAirline("F8") == "FLE");
+  assert(currentAirline("AC") == "" && currentAirline("") == "");
+
   assert(allCallsigns("ACA", splitFlight("AC8339")) == "ACA8339,JZA339,JZA0339");
   assert(allCallsigns("ACA", splitFlight("AC8020")) == "ACA8020,JZA20,JZA020,JZA0020");
   assert(allCallsigns("ACA", splitFlight("AC1864")) == "ACA1864,ROU1864");
@@ -83,6 +86,10 @@ int main() {
   assert(!routeFits(1500, 1500, 2950, 36000, 0, 90, 270)); // the other way
   assert(!routeFits(1500, 1500, 2950, 1600, 0, 270, 270)); // low, but nowhere near either airport
   assert(!routeFits(1500, 1500, 2950, 10000, -1500, 270, 270)); // coming down, the same
+  assert(!routeFits(19, 1740, 1750, 1525, -640, 290, 290));      // landing where it says it left
+  assert(routeFits(1740, 19, 1750, 1525, -640, 90, 90));         // the flight home fits
+  assert(routeFits(19, 1740, 1750, 1525, 1800, 290, 290));       // leaving: the flight out fits
+  assert(!routeFits(1740, 19, 1750, 1525, 1800, 290, 90));       // and the flight home doesn't
   assert(routeFits(150, 150, 290, 10000, 0, 270, 270));          // a short hop, cruising
 
   assert(routeDoubtful(505, 33950) && !routeDoubtful(505, 24000) && !routeDoubtful(4000, 36000));

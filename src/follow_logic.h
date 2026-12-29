@@ -44,6 +44,21 @@ inline std::string flightNumberOf(const std::string& callsign) {
   return f.airline.empty() ? callsign : f.airline + f.number + f.suffix;
 }
 
+// Airlines whose 2-letter code adsbdb doesn't have, or lists a defunct or
+// smaller airline under first: LX gave SWU, so no Swiss flight was ever found.
+// "" if adsbdb's answer is right.
+inline std::string currentAirline(const std::string& iata) {
+  static const char* const codes[][2] = {
+      {"F8", "FLE"}, {"LX", "SWR"}, {"QF", "QFA"}, {"AZ", "ITY"}, {"W6", "WZZ"}, {"PC", "PGT"}, {"DY", "NOZ"},
+      {"X3", "TUI"}, {"JU", "ASL"}, {"WK", "EDW"}, {"TO", "TVF"}, {"BF", "FBU"}, {"SY", "SCX"}, {"XP", "VXP"},
+      {"MS", "MSR"}, {"SA", "SAA"}, {"MH", "MAS"}, {"VJ", "VJC"}, {"JX", "SJX"}, {"3U", "CSC"}, {"HO", "DKH"},
+      {"9C", "CQH"}, {"MM", "APJ"}, {"7C", "JJA"}, {"TW", "TWB"}, {"VA", "VOZ"}, {"NZ", "ANZ"}, {"G3", "GLO"},
+      {"AD", "AZU"}};
+  for (auto& c : codes)
+    if (iata == c[0]) return c[1];
+  return "";
+}
+
 // Every way a plane may send this flight number, comma separated: Air Canada
 // 27 flies as "ACA027", others don't pad.
 inline std::string callsignList(const std::string& airlineIcao, const FlightId& f) {
@@ -171,9 +186,11 @@ inline bool headedThere(int trackDeg, float bearingToDest, float km) {
 inline bool routeFits(float fromKm, float toKm, float totalKm, int altFt, int vrFpm, int trackDeg,
                       float bearingToDest) {
   if (fromKm + toKm - totalKm > 100 + 0.1f * totalKm) return false;  // too far off the direct path
-  // Low, or on its way up or down: it's near one of the two airports.
-  const bool low = altFt < 6000 || (altFt < 12000 && abs(vrFpm) > 500);
-  if (low && fromKm > 100 && toKm > 100) return false;
+  if (altFt < 6000 && fromKm > 100 && toKm > 100) return false;  // that low, it's near an airport
+  // Going down it's near its destination, going up near its origin. DAL2260 is
+  // Austin-Las Vegas-Austin: this tells the flight home from the flight out.
+  if (altFt < 12000 && vrFpm < -500 && toKm > 100) return false;
+  if (altFt < 12000 && vrFpm > 500 && fromKm > 100) return false;
   return fromKm < 100 || headedThere(trackDeg, bearingToDest, toKm);
 }
 

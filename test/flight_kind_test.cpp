@@ -26,6 +26,7 @@ int main() {
   assert(checkedType("POE797", "DH8D", "A3") == "E295" && checkedType("POE2196", "DH8D", "A2") == "DH8D");
   assert(checkedType("ACA0583", "C550", "A3") == "" && checkedType("EVA004", "DH8C", "A5") == "");
   assert(checkedType("ACA455", "A20N", "A3") == "A20N" && checkedType("EJA101", "GL5T", "A3") == "GL5T");
+  assert(checkedType("CCA8317", "AJ27", "A3") == "AJ27" && checkedType("EJA701", "GA7C", "A3") == "GA7C");
   assert(checkedType("CFGKZ", "C172", "A1") == "C172" && checkedType("CFGKZ", "C172", "") == "C172");
 
   assert(mergeOldFilters(0x1F, 0x0F) == 0x3F);  // everything on stays everything on
