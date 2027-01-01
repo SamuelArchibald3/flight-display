@@ -267,12 +267,20 @@ open http://localhost:8000. It serves the app with made-up planes.
   Airlines reuse flight numbers, so a route is only shown if it fits where the plane is and
   where it's heading. If neither does, the display shows the airline and flight number without a route.
   Routes for the closest planes are looked up a few at a time, before they reach the screen.
-- **Aircraft types:** from the positions feed, then [hexdb.io](https://hexdb.io/) if it has none.
+- **Aircraft types:** for Canadian airliners, the
+  [Canadian Civil Aircraft Register](https://wwwapps.tc.gc.ca/Saf-Sec-Sur/2/CCARCS-RIACC/DDZip.aspx). GitHub turns it
+  into a [short list](https://github.com/SamuelArchibald3/flight-display/releases/tag/registry) every day, which the
+  display downloads once a day. For other planes, the positions feed, then [hexdb.io](https://hexdb.io/) if it has none.
 - **Logos:** see [Airline logos](#airline-logos).
   Private planes and some charters have no route, so the display falls back to
   the callsign/registration and type.
 
 Both are free, need no account, and are fine for personal use.
+
+This product has been produced by or for the flight-display project and includes
+data provided by the Government of Canada. The incorporation of data sourced
+from the Government of Canada within this product shall not be construed as
+constituting an endorsement by the Government of Canada of our product.
 
 ## Troubleshooting
 
@@ -307,6 +315,7 @@ Both are free, need no account, and are fine for personal use.
 - `src/cities.cpp`: the nearest city to a followed flight
 - `src/ota.cpp`: Wi-Fi updates from GitHub releases
 - `.github/workflows/release.yml`: builds and publishes new versions
+- `.github/workflows/registry.yml`, `tools/make_registry.py`: the daily list of Canadian airliners
 - `src/settings.cpp`: saving settings to flash
 - `src/config.h`: pins and panel options
 - `web/app.html`: the web app (embedded into `src/webapp.h` at build time)

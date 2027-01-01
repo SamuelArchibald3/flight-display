@@ -55,6 +55,22 @@ inline std::string checkedType(const std::string& callsign, const std::string& t
   return dash8 && callsign.compare(0, 3, "POE") == 0 ? "E295" : "";  // Porter's only other type
 }
 
+// The type of a plane on the Canadian register, "" if it isn't there. list: the
+// file made by tools/make_registry.py, 12 bytes a plane, sorted: "c0140a BCS3\n".
+inline std::string registryType(const char* list, size_t len, const std::string& hex) {
+  if (hex.size() != 6) return "";
+  size_t lo = 0, hi = len / 12;
+  while (lo < hi) {
+    const size_t mid = (lo + hi) / 2;
+    const std::string line(list + mid * 12, 12);
+    const int c = line.compare(0, 6, hex);
+    if (c == 0) return line.substr(7, line.find_last_not_of(" \n") - 6);
+    if (c < 0) lo = mid + 1;
+    else hi = mid;
+  }
+  return "";
+}
+
 inline FlightKind flightKind(const std::string& callsign, const std::string& type, bool military,
                              bool heli = false, bool light = false) {
   if (military) return KIND_MILITARY;

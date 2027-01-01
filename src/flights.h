@@ -79,6 +79,10 @@ bool peekRoute(const String& callsign, Route& r, const Aircraft* plane = nullptr
 // poll is cheap. True if it had to go to the network.
 bool findMissingType(Aircraft& a);
 
+// Downloads the types of Canadian airliners once a day. They replace the feed's,
+// which can be wrong for months after a registration is reused.
+void registryLoop();
+
 // Compass point ("N", "NE", ...) for a bearing in degrees.
 const char* compassPoint(float bearingDeg);
 

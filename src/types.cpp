@@ -29,6 +29,10 @@ static const TypeInfo TYPES[] = {
     {"B38M", "737 MAX 8", CLS_AIRLINER},
     {"B39M", "737 MAX 9", CLS_AIRLINER},
     {"B3XM", "737MAX 10", CLS_AIRLINER},
+    {"B732", "737-200", CLS_AIRLINER},
+    {"B733", "737-300", CLS_AIRLINER},
+    {"B734", "737-400", CLS_AIRLINER},
+    {"B735", "737-500", CLS_AIRLINER},
     {"B736", "737-600", CLS_AIRLINER},
     {"B737", "737-700", CLS_AIRLINER},
     {"B738", "737-800", CLS_AIRLINER},
@@ -82,6 +86,7 @@ static const TypeInfo TYPES[] = {
     {"PC24", "PC-24", CLS_SMALL},
     {"C208", "Caravan", CLS_LIGHT},
     {"BE20", "King Air", CLS_LIGHT},
+    {"B350", "King Air", CLS_LIGHT},
     {"BE9L", "King Air", CLS_LIGHT},
     // Business jets
     {"CL30", "Challenger", CLS_SMALL},

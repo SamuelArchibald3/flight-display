@@ -183,6 +183,24 @@ static int fetchAircraft(const String& fiPath, const String& lolPath, JsonDocume
   return code;
 }
 
+// Canadian airliners and their types, see registryType(). Empty until downloaded.
+static uint8_t* registry = nullptr;
+static size_t registryLen = 0;
+
+void registryLoop() {
+  static uint32_t last = 0, wait = 0;
+  if (WiFi.status() != WL_CONNECTED || millis() - last < wait) return;
+  uint8_t* data;
+  size_t len;
+  const int code = httpGetBytes("https://github.com/" OTA_REPO "/releases/download/registry/canada.txt", &data, &len, 64 * 1024);
+  const bool ok = code == 200 && len % 12 == 0 && data[6] == ' ' && data[len - 1] == '\n';
+  Serial.printf("[registry] %d, %u planes%s\n", code, (unsigned)(len / 12), ok ? "" : ", not used");
+  last = millis();
+  wait = (ok ? 24 : 1) * 3600000UL;
+  if (ok) std::swap(data, registry), registryLen = len;  // a failed download keeps the old list
+  free(data);
+}
+
 // False if the plane has no position or altitude.
 static bool parseAircraft(JsonObject ac, Aircraft& a) {
   if (!ac["lat"].is<float>() || !ac["lon"].is<float>()) return false;
@@ -203,7 +221,9 @@ static bool parseAircraft(JsonObject ac, Aircraft& a) {
   a.reg = ac["r"] | "";
   a.type = ac["t"] | "";
   a.category = ac["category"] | "";
-  a.type = checkedType(a.callsign.c_str(), a.type.c_str(), a.category.c_str()).c_str();
+  const std::string registered = registryType((const char*)registry, registryLen, a.hex.c_str());
+  a.type = registered.size() ? registered.c_str()
+                             : checkedType(a.callsign.c_str(), a.type.c_str(), a.category.c_str()).c_str();
   a.cls = classify(a.category, a.type);
   a.kind = flightKind(a.callsign.c_str(), a.type.c_str(), (ac["dbFlags"] | 0) & 1,  // bit 0: military
                       a.cls == CLS_HELI, a.cls == CLS_LIGHT);

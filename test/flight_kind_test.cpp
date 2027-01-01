@@ -29,6 +29,13 @@ int main() {
   assert(checkedType("CCA8317", "AJ27", "A3") == "AJ27" && checkedType("EJA701", "GA7C", "A3") == "GA7C");
   assert(checkedType("CFGKZ", "C172", "A1") == "C172" && checkedType("CFGKZ", "C172", "") == "C172");
 
+  const char planes[] = "c00001 DH8A\nc0140a BCS3\nc05c86 SW4 \n";
+  const size_t n = sizeof planes - 1;
+  assert(registryType(planes, n, "c00001") == "DH8A" && registryType(planes, n, "c0140a") == "BCS3");
+  assert(registryType(planes, n, "c05c86") == "SW4" && registryType(planes, n, "c0140b") == "");
+  assert(registryType(planes, n, "a00001") == "" && registryType(planes, n, "") == "");
+  assert(registryType(nullptr, 0, "c0140a") == "");
+
   assert(mergeOldFilters(0x1F, 0x0F) == 0x3F);  // everything on stays everything on
   assert(mergeOldFilters(0x1B, 0x0F) == 0x2F);  // light aircraft off
   assert(mergeOldFilters(0x1F, 0x03) == 0x03);  // airlines and cargo only

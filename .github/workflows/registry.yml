@@ -1,0 +1,44 @@
+# Publishes canada.txt, the real types of Canadian airliners, which displays
+# download once a day. It's a pre-release so that "latest release" stays the firmware.
+name: Registry
+on:
+  schedule:
+    - cron: "23 18 * * *"  # Transport Canada updates the register around 17:00 UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [tools/make_registry.py, .github/workflows/registry.yml]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  registry:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the list
+        run: |
+          curl -fsSL --retry 3 -A "Mozilla/5.0" -o register.zip https://wwwapps.tc.gc.ca/Saf-Sec-Sur/2/CCARCS-RIACC/download/ccarcsdb.zip
+          python3 tools/make_registry.py register.zip canada.txt
+      - name: Publish it
+        run: |
+          cat > notes.md <<'EOF'
+          The types of Canadian airliners, updated every day. Displays download it by themselves. Made by `tools/make_registry.py` from Transport Canada's [Canadian Civil Aircraft Register](https://wwwapps.tc.gc.ca/Saf-Sec-Sur/2/CCARCS-RIACC/DDZip.aspx), whose licence agreement also covers this list.
+
+          Reproduced and distributed with the permission of the Government of Canada.
+
+          This product has been produced by or for the flight-display project and includes data provided by the Government of Canada. The incorporation of data sourced from the Government of Canada within this product shall not be construed as constituting an endorsement by the Government of Canada of our product.
+
+          Canada makes no representation and gives no warranty of any kind with respect to the accuracy, usefulness, novelty, validity, scope, completeness or currency of the data.
+          EOF
+          gh release view registry >/dev/null 2>&1 ||
+            gh release create registry --prerelease --target "$GITHUB_SHA" --title "Canadian airliners" --notes-file notes.md
+          gh release upload registry canada.txt --clobber
+      # GitHub stops daily jobs after 60 days without a commit; this starts the count again.
+      - name: Keep the schedule on
+        run: gh workflow enable registry.yml

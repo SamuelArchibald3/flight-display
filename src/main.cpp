@@ -253,6 +253,7 @@ void loop() {
   webLoop();
   otaLoop();    // installs an update if the web app asked for one
   logosLoop();  // background "Download common airlines", if running
+  registryLoop();  // the daily list of Canadian airliners
   uint32_t now = millis();
 
   bool refresh = webConsumeRefresh();  // settings were saved
